@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import contextlib
+import logging
 import math
 import uuid
 from dataclasses import dataclass
@@ -470,7 +471,10 @@ def submit(auction_id: uuid.UUID, user: User) -> SubmitResult:
 
 # --- submit without waiting (D-14) --------------------------------------------------------------
 
+logger = logging.getLogger(__name__)
+
 SUBMIT_REQUEST_TTL = timedelta(hours=24)
+MEDIA_PROCESSING_TIMEOUT = timedelta(minutes=30)
 _REQUEST_FIELDS = ["submit_requested_at", "submit_expected_photos", "submit_expected_videos", "updated_at"]
 
 
@@ -865,11 +869,23 @@ def _notify_watchers(a: Auction, title: str, *, exclude: set[Any] | None = None)
 
 def tick() -> dict[str, int]:
     """Advance time-based states. Idempotent; safe to run every minute from several workers."""
-    counts = {"started": 0, "ended": 0, "expired": 0, "submitted": 0}
+    counts = {"started": 0, "ended": 0, "expired": 0, "submitted": 0, "media_failed": 0}
     now = timezone.now()
+    # A video still "processing" after 30 minutes will not finish (the worker died on it, e.g.
+    # out of memory): fail it with a reason, so a requested submit goes on and tells the seller.
+    counts["media_failed"] = AuctionMedia.objects.filter(
+        status=AuctionMedia.MediaStatus.PROCESSING, received_at__lt=now - MEDIA_PROCESSING_TIMEOUT
+    ).update(
+        status=AuctionMedia.MediaStatus.FAILED,
+        error="Videoni qayta ishlab boʻlmadi. Uni qaytadan oling.",
+    )
     for aid in Auction.objects.filter(submit_requested_at__isnull=False).values_list("id", flat=True):
-        if try_requested_submit(aid) == "submitted":
-            counts["submitted"] += 1
+        # One broken auction must not stop the others nor the start/end of live auctions below.
+        try:
+            if try_requested_submit(aid) == "submitted":
+                counts["submitted"] += 1
+        except Exception:
+            logger.exception("requested submit of %s failed", aid)
     for aid in Auction.objects.filter(status=Status.SCHEDULED, starts_at__lte=now).values_list(
         "id", flat=True
     ):

@@ -28,7 +28,7 @@ import {
   submitLater,
   useDraftSync,
 } from './draftSync';
-import { inAppUploads, localFileOf, submitInBackground, useUploads } from './uploads';
+import { inAppUploads, localFileOf, submitInBackground, useUploads, type PendingUpload } from './uploads';
 
 /** A value the server has not accepted yet (undefined = not in the pending patch). */
 function pick<T>(pending: T | null | undefined, server: T | null | undefined): T | null {
@@ -841,6 +841,14 @@ const FIX_STEP: Record<string, StepKey> = {
  * for here. Files finish uploading, videos are processed and the checks run on the server; the
  * seller gets a notification with the result (D-14).
  */
+/** Files of this auction taken on the phone: on the server (not failed) plus still on the device. */
+function countTaken(a: AuctionDetail, uploads: PendingUpload[], kind: 'photo' | 'video'): number {
+  return (
+    a.media.filter((m) => m.kind === kind && m.status !== 'failed').length +
+    uploads.filter((u) => u.kind === kind && u.state !== 'failed').length
+  );
+}
+
 const SubmitQueued: React.FC<{ auction: AuctionDetail }> = ({ auction: a }) => {
   const queryClient = useQueryClient();
   const [error, setError] = useState('');
@@ -854,6 +862,18 @@ const SubmitQueued: React.FC<{ auction: AuctionDetail }> = ({ auction: a }) => {
     : left > 0
       ? `Fayllar yuborilmoqda: ${left} ta qoldi. Iltimos, sahifani yopmang.`
       : 'Fayllar yuborildi. Endi sahifani yopishingiz mumkin, natija haqida xabar beramiz.';
+  // What it is waiting for right now, so a long wait is never a mystery.
+  const sync = useDraftSync(a.id);
+  const processing = a.media.filter((m) => m.status === 'processing').length;
+  const stage = sync.error
+    ? ''
+    : !a.owner?.submit_requested_at
+      ? 'Soʻrov serverga yuborilmoqda. Internet boʻlmasa, aloqa tiklanishi bilan oʻzi ketadi.'
+      : left > 0
+        ? 'Server fayllar yetib kelishini kutmoqda.'
+        : processing > 0
+          ? `Server videoni qayta ishlamoqda (${processing} ta). Bu bir necha daqiqa olishi mumkin.`
+          : 'Eʼlon tekshirilmoqda.';
   return (
     <div className="max-w-xl mx-auto space-y-4 py-8 text-center">
       <Clock3 className="mx-auto w-12 h-12 text-brand" aria-hidden="true" />
@@ -861,6 +881,21 @@ const SubmitQueued: React.FC<{ auction: AuctionDetail }> = ({ auction: a }) => {
       <p role="status" aria-live="polite" className="min-h-[3.25rem] text-[17px] text-ink">
         {message}
       </p>
+      <p className="min-h-[2.5rem] text-[15px] text-ink-muted">{stage}</p>
+      {sync.error && (
+        <Alert>
+          Eʼlonni yuborib boʻlmadi: {sync.error}{' '}
+          <button
+            type="button"
+            className="font-semibold underline"
+            onClick={() =>
+              submitLater(queryClient, a.id, countTaken(a, uploads, 'photo'), countTaken(a, uploads, 'video'))
+            }
+          >
+            Qayta urinish
+          </button>
+        </Alert>
+      )}
       {failed > 0 && (
         <Alert>
           {failed} ta faylni yuborib boʻlmadi. Uni qayta yuborish yoki oʻchirish uchun “Bekor qilish va tahrirlash”ni

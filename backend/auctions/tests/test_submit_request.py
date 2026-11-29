@@ -5,6 +5,7 @@ from __future__ import annotations
 import uuid
 from datetime import timedelta
 from typing import Any
+from unittest.mock import patch
 
 import pytest
 import time_machine
@@ -113,6 +114,25 @@ def test_tick_submits_requested_auctions(seller: User) -> None:
     counts = services.tick()
     assert counts["submitted"] == 1
     assert Auction.objects.get(id=a.id).status == Status.LIVE
+
+
+def test_tick_survives_a_broken_requested_submit(seller: User) -> None:
+    """One auction failing must not stop the others, nor the start/end of live auctions."""
+    broken = draft_with_media(seller, seed=2)
+    ok = draft_with_media(seller, seed=3)
+    services.request_submit(broken.id, seller, photos=4, videos=1)
+    services.request_submit(ok.id, seller, photos=4, videos=1)
+    real = services.try_requested_submit
+
+    def flaky(auction_id: uuid.UUID) -> str:
+        if auction_id == broken.id:
+            raise RuntimeError("boom")
+        return real(auction_id)
+
+    with patch.object(services, "try_requested_submit", flaky):
+        counts = services.tick()
+    assert counts["submitted"] == 1
+    assert Auction.objects.get(id=ok.id).status == Status.LIVE
 
 
 def test_submit_request_api(seller: User) -> None:

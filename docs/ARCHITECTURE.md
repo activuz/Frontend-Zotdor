@@ -139,6 +139,13 @@ Brauzer                      Backend                         Telegram bot
 
 **Suratga olish (frontend).** `getUserMedia` orqali sahifa ichida kamera oynasi ochiladi. Rasm `canvas` orqali JPEG qilib olinadi, video `MediaRecorder` bilan yoziladi. `<input type="file">` ishlatilmaydi.
 
+**Video ishlovi kichik worker'ga sig‘ishi kerak** (Render starter: 512 MB, 2026-11-29).
+- **ffmpeg cheklangan:** dekoder 1 ta oqimda, enkoder 2 ta oqimda, x264 lookahead 10 kadr. Uzun tomoni 1280 px bilan cheklanadi, tik telefon videosi ham shunga kiradi.
+- **O‘lchov:** 5 soniyalik 1080x1920 videoda xotira cho‘qqisi 698 MB dan 141 MB gacha tushdi. Eski argumentlar bilan ffmpeg xostning yadrolar soniga qarab oqim va bufer ochardi.
+- **Asl fayl diskka oqim bilan yoziladi:** 1 MB bo‘laklab (`storage._download`), xotiraga butunligicha o‘qilmaydi.
+- **Videolar bittadan ishlanadi:** `process_video` vazifasida `lock="media-processing"`.
+- **Worker o‘lsa:** `retry_stalled_jobs` (har 5 daqiqada) heartbeat yubormay qo‘ygan worker'ning vazifalarini qayta navbatga qo‘yadi. `tick` esa 30 daqiqadan beri `processing` turgan faylni "Videoni qayta ishlab boʻlmadi. Uni qaytadan oling." xatosi bilan `failed` qiladi. Shunda so‘ralgan "Eʼlon qilish" osilib qolmaydi, sotuvchi sababini bildirishnomada oladi.
+
 **Capture session.** Kamera ochilishidan oldin `POST /media/capture-sessions` chaqiriladi va 20 daqiqalik sessiya olinadi. Server faqat amal qilayotgan sessiyaga bog‘langan yuklashni qabul qiladi va har bir faylning qabul qilingan vaqtini o‘zi yozadi. Bu "rasm yaqinda olingan" talabini server tomonida ta'minlaydi. **Cheklov:** bu to‘siq, mutlaq kafolat emas. Brauzerni chetlab o‘tgan yoki virtual kamera ishlatgan foydalanuvchini to‘liq to‘xtatib bo‘lmaydi. Shuning uchun dublikat va ekrandan qayta olingan rasm tekshiruvlari ham bor.
 
 **Qayta ishlash (worker):**

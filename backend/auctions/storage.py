@@ -82,6 +82,28 @@ def _request(method: str, url: str, data: bytes | None = None, content_type: str
         raise StorageError(f"Nhost storage {method} failed: {exc}") from exc
 
 
+def _download(url: str, target: Path, chunk: int = 1024 * 1024) -> None:
+    """GET a stored file straight to disk, 1 MB at a time: a video is never held in memory
+    (the worker has 512 MB, and ffmpeg needs it more)."""
+    headers = {
+        "x-hasura-admin-secret": str(getattr(settings, "NHOST_ADMIN_SECRET", "")),
+        "User-Agent": USER_AGENT,
+    }
+    req = urllib.request.Request(url, headers=headers, method="GET")  # noqa: S310
+    try:
+        with urllib.request.urlopen(req, timeout=120) as resp, target.open("wb") as out:  # noqa: S310
+            while True:
+                block = resp.read(chunk)
+                if not block:
+                    break
+                out.write(block)
+    except urllib.error.HTTPError as exc:
+        detail = exc.read()[:300].decode(errors="replace")
+        raise StorageError(f"Nhost storage GET {exc.code}: {detail}") from exc
+    except (urllib.error.URLError, TimeoutError) as exc:
+        raise StorageError(f"Nhost storage GET failed: {exc}") from exc
+
+
 def backend() -> str:
     return str(getattr(settings, "STORAGE_BACKEND", "local"))
 
@@ -118,10 +140,9 @@ def save(source: Path, key: str, content_type: str, *, public: bool) -> str:
 def local_copy(ref: str) -> Iterator[Path]:
     """Yield a readable local path for a stored file (a temporary download for Nhost)."""
     if ref.startswith(NHOST_PREFIX):
-        data = _request("GET", f"{_nhost_base()}/v1/files/{ref[len(NHOST_PREFIX) :]}")
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "original"
-            path.write_bytes(data)
+            _download(f"{_nhost_base()}/v1/files/{ref[len(NHOST_PREFIX) :]}", path)
             yield path
         return
     yield _local_root() / ref

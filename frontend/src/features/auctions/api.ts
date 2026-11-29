@@ -64,6 +64,8 @@ export function useAuction(id: string | undefined, { poll = true, enabled = true
       const a = q.state.data;
       if (!poll || !a) return false;
       if (a.media.some((m) => m.status === 'processing')) return 3000;
+      // "Eʼlon qilish" waiting on the server (D-14): follow it until it is submitted.
+      if (a.owner?.submit_requested_at) return 5000;
       return isOpen(a.status) ? 5000 : false;
     },
   });
