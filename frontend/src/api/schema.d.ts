@@ -2317,6 +2317,7 @@ export interface components {
             videos_min: number;
             videos_max: number;
             video_max_s: number;
+            video_min_s: number;
             min_bid_pct: number;
             max_bid_pct: number;
             topup_min: number;

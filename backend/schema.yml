@@ -5252,6 +5252,8 @@ components:
           type: integer
         video_max_s:
           type: integer
+        video_min_s:
+          type: integer
         min_bid_pct:
           type: integer
         max_bid_pct:
@@ -5273,6 +5275,7 @@ components:
       - topup_max
       - topup_min
       - video_max_s
+      - video_min_s
       - videos_max
       - videos_min
     PublicProfile:

@@ -38,16 +38,25 @@ class UploadWorker(context: Context, params: WorkerParameters) : CoroutineWorker
     /** Capture session per auction for this run (the server keeps them 20 minutes). */
     private val sessions = mutableMapOf<String, String>()
 
-    override suspend fun getForegroundInfo(): ForegroundInfo = foreground(0)
+    // What the progress notification shows (docs/ANDROID.md, "Fonda yuklash").
+    private var done = 0
+    private var total = 0
+    private var current: UploadStore.Item? = null
+    private var lastShown = 0L
+
+    override suspend fun getForegroundInfo(): ForegroundInfo = foregroundInfo(progressNotification(0, 0))
 
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
         val context = applicationContext
         UploadStore.resetInterrupted(context)
+        total = UploadStore.all(context).count { it.state == UploadStore.QUEUED }
         try {
-            setForeground(foreground(UploadStore.all(context).count { it.state == UploadStore.QUEUED }))
+            setForeground(foregroundInfo(progressNotification(0, 0)))
         } catch (_: Exception) {
-            // Not allowed from the background on newer Android: run as normal work instead.
+            // Not allowed from the background on newer Android: the same notification is still
+            // posted below (showProgress), the work just is not a foreground service.
         }
+        showProgress(0, 0, force = true)
 
         // "Eʼlon qilish" first: it is tiny, and the server then waits for the files by itself.
         var again = false
@@ -55,26 +64,36 @@ class UploadWorker(context: Context, params: WorkerParameters) : CoroutineWorker
             if (!sendSubmitRequest(request)) again = true
         }
 
+        var failed = 0
         while (true) {
             val item = UploadStore.next(context) ?: break
+            current = item
+            total = maxOf(total, done + UploadStore.all(context).count { it.state == UploadStore.QUEUED })
             UploadStore.setState(context, item.id, UploadStore.UPLOADING)
             UploadEvents.changed(item.auctionId)
+            showProgress(0, UploadStore.data(context, item.id).length(), force = true)
             when (val outcome = upload(item)) {
                 is Outcome.Ok -> {
+                    done += 1
                     UploadStore.remove(context, item.id)
                     UploadEvents.uploaded(item.auctionId, item.id, outcome.body.optString("id"))
                 }
                 is Outcome.Final -> {
+                    done += 1
+                    failed += 1
                     UploadStore.setState(context, item.id, UploadStore.FAILED, outcome.message)
                     UploadEvents.changed(item.auctionId)
                 }
                 Outcome.Retry -> {
                     UploadStore.setState(context, item.id, UploadStore.QUEUED)
                     UploadEvents.changed(item.auctionId)
+                    showWaiting()
                     return@withContext Result.retry()
                 }
             }
         }
+        current = null
+        showFinished(failed)
         if (again) Result.retry() else Result.success()
     }
 
@@ -135,9 +154,20 @@ class UploadWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         val url = "${json.getString("apiOrigin")}/api/v1/auctions/${item.auctionId}/media"
         return request("POST", url, json.getString("origin"), "multipart/form-data; boundary=$boundary") { conn ->
             conn.setFixedLengthStreamingMode(head.size + file.length() + tail.size)
+            val size = file.length()
             conn.outputStream.use { out ->
                 out.write(head)
-                file.inputStream().use { it.copyTo(out, 64 * 1024) }
+                file.inputStream().use { input ->
+                    val buffer = ByteArray(64 * 1024)
+                    var sent = 0L
+                    while (true) {
+                        val n = input.read(buffer)
+                        if (n < 0) break
+                        out.write(buffer, 0, n)
+                        sent += n
+                        showProgress(sent, size)
+                    }
+                }
                 out.write(tail)
             }
         }
@@ -248,25 +278,107 @@ class UploadWorker(context: Context, params: WorkerParameters) : CoroutineWorker
 
     // --- notification -----------------------------------------------------------------------------
 
-    private fun foreground(count: Int): ForegroundInfo {
+    /*
+     * One notification tells the seller what is going on, the whole time:
+     *   "Video yuborilmoqda (2/5)" · "45% · 3 ta fayl qoldi" with a progress bar;
+     *   "Internet kutilmoqda" when it has to wait; at the end "Fayllar yuborildi" (or how many
+     *   failed). A tap opens the wizard of that auction. Silent: the "uploads" channel is LOW.
+     */
+
+    private fun base(title: String, text: String): NotificationCompat.Builder {
         val context = applicationContext
-        val notification = NotificationCompat.Builder(context, Notifier.UPLOADS_CHANNEL)
+        val auctionId = current?.auctionId
+        val open = android.content.Intent(context, MainActivity::class.java)
+            .putExtra(MainActivity.EXTRA_URL, if (auctionId != null) "/sell/$auctionId?step=media" else "/sell")
+            .addFlags(android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP or android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        val tap = android.app.PendingIntent.getActivity(
+            context,
+            FOREGROUND_ID,
+            open,
+            android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE,
+        )
+        return NotificationCompat.Builder(context, Notifier.UPLOADS_CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
             .setColor(ContextCompat.getColor(context, R.color.brand))
-            .setContentTitle("Eʼlon fayllari yuborilmoqda")
-            .setContentText(if (count > 0) "$count ta fayl qoldi" else "Bir necha soniya")
-            .setOngoing(true)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setContentIntent(tap)
             .setSilent(true)
-            .setProgress(0, 0, true)
+            .setOnlyAlertOnce(true)
+            .setCategory(NotificationCompat.CATEGORY_PROGRESS)
+    }
+
+    private fun progressNotification(sent: Long, size: Long): android.app.Notification {
+        val item = current
+        val what = if (item?.json?.optString("kind") == "video") "Video" else if (item != null) "Rasm" else "Eʼlon fayllari"
+        val position = if (item != null && total > 0) " (${minOf(done + 1, total)}/$total)" else ""
+        val left = (total - done).coerceAtLeast(0)
+        val percent = if (size > 0) (sent * 100 / size).toInt() else 0
+        val text = buildString {
+            if (size > 0) append("$percent%")
+            if (left > 1) append(if (isEmpty()) "" else " · ").append("$left ta fayl qoldi")
+            if (isEmpty()) append("Tayyorlanmoqda")
+        }
+        return base("$what yuborilmoqda$position", text)
+            .setOngoing(true)
+            .setProgress(100, percent, size <= 0)
             .build()
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+    }
+
+    private fun foregroundInfo(notification: android.app.Notification): ForegroundInfo =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             ForegroundInfo(FOREGROUND_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
         } else {
             ForegroundInfo(FOREGROUND_ID, notification)
         }
+
+    private fun post(notification: android.app.Notification) {
+        try {
+            androidx.core.app.NotificationManagerCompat.from(applicationContext).notify(FOREGROUND_ID, notification)
+        } catch (_: SecurityException) {
+            // Notifications not allowed: the upload still goes on.
+        }
+    }
+
+    /** Updated at most twice a second while bytes go out. */
+    private fun showProgress(sent: Long, size: Long, force: Boolean = false) {
+        val now = System.currentTimeMillis()
+        if (!force && now - lastShown < 500) return
+        lastShown = now
+        post(progressNotification(sent, size))
+    }
+
+    private fun showWaiting() {
+        val left = UploadStore.all(applicationContext).count { it.state == UploadStore.QUEUED }
+        post(
+            base("Internet kutilmoqda", "$left ta fayl navbatda. Aloqa tiklanishi bilan yuborish davom etadi.")
+                .setOngoing(false)
+                .build(),
+        )
+    }
+
+    private fun showFinished(failed: Int) {
+        if (done == 0) {
+            androidx.core.app.NotificationManagerCompat.from(applicationContext).cancel(FOREGROUND_ID)
+            return
+        }
+        val notification = if (failed == 0) {
+            base("Fayllar yuborildi", "Eʼlon tekshirilgach natija haqida xabar beramiz.")
+        } else {
+            base("$failed ta fayl yuborilmadi", "Ilovani oching va ularni qayta yuboring yoki oʻchiring.")
+        }
+        // A new id: the progress notification belongs to the foreground service and goes with it.
+        try {
+            androidx.core.app.NotificationManagerCompat.from(applicationContext)
+                .notify(FINISHED_ID, notification.setAutoCancel(true).setOngoing(false).build())
+        } catch (_: SecurityException) {
+            // Notifications not allowed.
+        }
+        androidx.core.app.NotificationManagerCompat.from(applicationContext).cancel(FOREGROUND_ID)
     }
 
     private companion object {
         const val FOREGROUND_ID = 7301
+        const val FINISHED_ID = 7302
     }
 }

@@ -16,3 +16,6 @@ def test_public_config_reflects_platform_settings() -> None:
     assert body["commission_rate_bp"] == 30
     assert body["photos_min"] == s.photos_min
     assert body["topup_min"] > 0
+    # The phone checks a video's length itself before sending it, with the server's numbers.
+    assert body["video_min_s"] == 3
+    assert body["video_max_s"] == s.video_max_s

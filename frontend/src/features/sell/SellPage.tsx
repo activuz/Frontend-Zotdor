@@ -28,7 +28,7 @@ import {
   submitLater,
   useDraftSync,
 } from './draftSync';
-import { inAppUploads, submitInBackground, useUploads } from './uploads';
+import { inAppUploads, localFileOf, submitInBackground, useUploads } from './uploads';
 
 /** A value the server has not accepted yet (undefined = not in the pending patch). */
 function pick<T>(pending: T | null | undefined, server: T | null | undefined): T | null {
@@ -758,7 +758,13 @@ const ReviewStep: React.FC<{
   return (
     <div className="space-y-4">
       <section className="overflow-hidden rounded-2xl border border-line bg-surface">
-        {cover && <img src={mediaUrl(cover.url || cover.thumb_url)} alt="" className="aspect-[4/3] w-full object-cover" />}
+        {cover && (
+          <img
+            src={localFileOf(cover.id) ?? mediaUrl(cover.url || cover.thumb_url)}
+            alt=""
+            className="aspect-[4/3] w-full object-cover"
+          />
+        )}
         <dl className="divide-y divide-line">
           {rows.map(([k, v, s]) => (
             <div key={k} className="flex items-center justify-between gap-3 px-4 py-2">

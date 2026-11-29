@@ -40,7 +40,12 @@ Ilova — `web.zotdor.uz` ni ochadigan native qobiq (Kotlin). Sayt WebView ichid
 Ilova sahifaga `zotdor-native` hodisasini yuboradi: `{type: "push-token", token}`, `{type: "notification-permission", value}`, `{type: "uploads", auctionId}` (navbat o‘zgardi) va `{type: "submit-done", auctionId, outcome}`.
 
 **Fonda yuklash (D-14).**
-- `UploadWorker` — WorkManager vazifasi, `dataSync` turidagi foreground bildirishnoma ("Fayllar yuborilmoqda", "Fayllarni yuborish" kanali) bilan ishlaydi. Ilova yopilsa, telefon qayta yonsa yoki internet uzilib qaytsa ham davom etadi. Tarmoq yoki server xatosida qayta urinadi (eksponensial kutish). 4xx javobda fayl `failed` bo‘ladi va server xabari saqlanadi.
+- `UploadWorker` — WorkManager vazifasi (expedited, darhol boshlanadi), `dataSync` turidagi foreground xizmat sifatida ishlaydi. Ish davomida bitta jim bildirishnoma ("Fayllarni yuborish" kanali) nima bo‘layotganini ko‘rsatib turadi:
+  - "Video yuborilmoqda (2/5)" — foiz, progress chizig‘i va "3 ta fayl qoldi" bilan, soniyasiga ko‘pi bilan 2 marta yangilanadi;
+  - internet bo‘lmasa — "Internet kutilmoqda";
+  - oxirida "Fayllar yuborildi" yoki "N ta fayl yuborilmadi".
+  
+  Bildirishnoma bosilsa, o‘sha auksionning media bosqichi ochiladi. Android fonda foreground xizmatni ishga tushirishga ruxsat bermasa ham, xuddi shu bildirishnoma oddiy bildirishnoma sifatida chiqadi. Bildirishnomalarga ruxsat berilmagan bo‘lsa, yuklash baribir davom etadi. Ilova yopilsa, telefon qayta yonsa yoki internet uzilib qaytsa ham davom etadi. Tarmoq yoki server xatosida qayta urinadi (eksponensial kutish). 4xx javobda fayl `failed` bo‘ladi va server xabari saqlanadi.
 - So‘rovlar WebView cookie'lari (`CookieManager`), saytdan olingan CSRF tokeni va `Origin: web.zotdor.uz` bilan yuboriladi, xuddi sahifa yuborganidek.
 - Kamera seansini worker o‘zi ochadi (`POST /media/capture-sessions`), seans tugasa yangisini ochib bir marta qayta urinadi. Qoralama hali serverda yaratilmagan bo‘lsa (404), fayl navbatda kutadi (3 kungacha).
 - `submitWhenReady`: worker `POST /auctions/{id}/submit-request` ni yuboradi. Fayllar yetib kelishini, video ishlovini va tekshiruvlarni endi server o‘zi kutadi. Natija bildirishnomasini ham server yuboradi (FCM).

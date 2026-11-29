@@ -25,6 +25,17 @@ function pickVideoType(): string {
 
 const isTouchDevice = () => window.matchMedia('(pointer: coarse)').matches;
 
+/** A small JPEG of what the camera shows now (a video's poster), or null. */
+function grabFrame(video: HTMLVideoElement | null): Promise<Blob | null> {
+  if (!video || !video.videoWidth) return Promise.resolve(null);
+  const scale = Math.min(1, 480 / video.videoWidth);
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(video.videoWidth * scale);
+  canvas.height = Math.round(video.videoHeight * scale);
+  canvas.getContext('2d')?.drawImage(video, 0, 0, canvas.width, canvas.height);
+  return new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.8));
+}
+
 /**
  * In-page camera (F2 step 3, BR-12). Gallery uploads are not offered on purpose:
  * every file is bound to a short capture session of this auction.
@@ -141,7 +152,12 @@ const LiveCamera: React.FC<{
     }
   };
 
-  const send = async (blob: Blob, kind: 'photo' | 'video', meta: Record<string, string | number>) => {
+  const send = async (
+    blob: Blob,
+    kind: 'photo' | 'video',
+    meta: Record<string, string | number>,
+    poster?: Blob,
+  ) => {
     setNotice(null);
     const ext = kind === 'photo' ? 'jpg' : blob.type.includes('mp4') ? 'mp4' : 'webm';
     const file = new File([blob], `${kind}-${Date.now()}.${ext}`, { type: blob.type });
@@ -152,6 +168,7 @@ const LiveCamera: React.FC<{
         blob: file,
         fileName: file.name,
         meta: { ...meta, captured_at: new Date().toISOString() },
+        poster,
       });
     } catch (e) {
       setNotice(e instanceof Error ? e.message : 'Faylni saqlab boʻlmadi. Qayta urinib koʻring.');
@@ -189,6 +206,12 @@ const LiveCamera: React.FC<{
     }
     const chunks: Blob[] = [];
     const startedAt = Date.now();
+    // The video's picture for the tiles, taken here: nothing has to come back from the server.
+    let poster: Blob | undefined;
+    void grabFrame(videoRef.current).then((b) => {
+      poster = b ?? undefined;
+    });
+    const minMs = (config.video_min_s ?? 3) * 1000;
     const timer = window.setInterval(() => {
       const s = Math.floor((Date.now() - startedAt) / 1000) + 1;
       setRecording(s);
@@ -198,8 +221,14 @@ const LiveCamera: React.FC<{
     recorder.onstop = () => {
       window.clearInterval(timer);
       setRecording(0);
+      const durationMs = Date.now() - startedAt;
+      // Checked here, with the server's limit: a too-short video is never sent only to be refused.
+      if (durationMs < minMs) {
+        setNotice(`Video juda qisqa. Kamida ${config.video_min_s ?? 3} soniya yozing va qaytadan oling.`);
+        return;
+      }
       const blob = new Blob(chunks, { type: recorder.mimeType || type || 'video/webm' });
-      if (blob.size > 0) void send(blob, 'video', { source: 'camera', duration_ms: Date.now() - startedAt });
+      if (blob.size > 0) void send(blob, 'video', { source: 'camera', duration_ms: durationMs }, poster);
     };
     recorderRef.current = recorder;
     recorder.start(1000);

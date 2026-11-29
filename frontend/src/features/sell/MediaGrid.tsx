@@ -5,7 +5,7 @@ import { Skeleton } from '../../components/ui/Skeleton';
 import type { AuctionDetail } from '../auctions/api';
 import { MediaLightbox, Thumb } from '../media/MediaLightbox';
 import { useDeleteMedia, useReorderMedia } from './api';
-import { previewOf, removeUpload, retryUpload, type PendingUpload } from './uploads';
+import { localFileOf, previewOf, removeUpload, retryUpload, type PendingUpload } from './uploads';
 
 type Item = AuctionDetail['media'][number];
 
@@ -44,7 +44,14 @@ export const MediaGrid: React.FC<{ auction: AuctionDetail; pending?: PendingUplo
   const serverOrder = auction.media.map((m) => m.id);
   const byId = new Map(auction.media.map((m) => [m.id, m]));
   const list = (dragOrder ?? serverOrder).map((id) => byId.get(id)).filter((m): m is Item => Boolean(m));
-  const viewable = list.filter((m) => m.status === 'ready');
+  // What this phone took is shown from the phone (no download back from the server), and can be
+  // opened even while the server is still processing it.
+  const viewable = list
+    .filter((m) => m.status === 'ready' || (m.status === 'processing' && localFileOf(m.id)))
+    .map((m) => {
+      const file = localFileOf(m.id);
+      return file ? { ...m, url: file, thumb_url: previewOf(m.id) ?? m.thumb_url } : m;
+    });
   const coverId = list.find((m) => m.kind === 'photo' && m.status === 'ready')?.id;
   const label = (m: Item, i: number) => `${m.kind === 'video' ? 'Video' : 'Rasm'} ${i + 1}`;
 
@@ -168,10 +175,10 @@ export const MediaGrid: React.FC<{ auction: AuctionDetail; pending?: PendingUplo
               style={{ WebkitTouchCallout: 'none' }}
               className="block h-full w-full select-none"
             >
-              {m.thumb_url ? (
+              {previewOf(m.id) ? (
+                <img src={previewOf(m.id)} alt="" draggable={false} className="h-full w-full object-cover" />
+              ) : m.thumb_url ? (
                 <Thumb media={m} />
-              ) : previewOf(m.id) ? (
-                <img src={previewOf(m.id)} alt="" className="h-full w-full object-cover" />
               ) : (
                 <Skeleton className="h-full w-full rounded-none" />
               )}

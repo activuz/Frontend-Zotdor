@@ -36,12 +36,15 @@ export interface NewUpload {
   blob: Blob;
   fileName: string;
   meta: Record<string, string | number>;
+  /** A frame of a video taken on the phone, shown until the server's poster exists. */
+  poster?: Blob;
 }
 
 interface StoredUpload extends PendingUpload {
   blob: Blob;
   fileName: string;
   meta: Record<string, string | number>;
+  poster?: Blob;
 }
 
 interface Backend {
@@ -55,7 +58,10 @@ interface Backend {
 /* ------------------------------------------------------------------ store */
 
 const byAuction = new Map<string, PendingUpload[]>();
-const previews = new Map<string, string>(); // upload id -> object URL (this page only)
+// Object URLs of what the phone took (this page only), by upload id and later by media id:
+// the picture for tiles and the whole file for the viewer, so nothing is downloaded back.
+const previews = new Map<string, string>();
+const files = new Map<string, string>();
 const listeners = new Set<() => void>();
 const EMPTY: PendingUpload[] = [];
 let client: QueryClient | null = null;
@@ -83,11 +89,26 @@ export function previewOf(id: string): string | undefined {
   return previews.get(id);
 }
 
+/** The whole photo or video as taken, for the viewer (by upload id or the server's media id). */
+export function localFileOf(id: string): string | undefined {
+  return files.get(id);
+}
+
+function keepLocal(id: string, kind: UploadKind, blob: Blob, poster?: Blob) {
+  if (files.has(id)) return;
+  const full = URL.createObjectURL(blob);
+  files.set(id, full);
+  if (kind === 'photo') previews.set(id, full);
+  else if (poster) previews.set(id, URL.createObjectURL(poster));
+}
+
 function handOverPreview(uploadId: string, mediaId: string) {
-  const url = previews.get(uploadId);
-  if (!url) return;
-  previews.delete(uploadId);
-  previews.set(mediaId, url);
+  for (const map of [previews, files]) {
+    const url = map.get(uploadId);
+    if (!url) continue;
+    map.delete(uploadId);
+    map.set(mediaId, url);
+  }
 }
 
 /* ------------------------------------------------------------------ capture sessions */
@@ -103,9 +124,10 @@ async function sessionFor(auctionId: string): Promise<string> {
 }
 
 function dropPreview(id: string) {
-  const url = previews.get(id);
-  if (url) URL.revokeObjectURL(url);
+  const urls = new Set([previews.get(id), files.get(id)]);
+  urls.forEach((url) => url && URL.revokeObjectURL(url));
   previews.delete(id);
+  files.delete(id);
 }
 
 /* ------------------------------------------------------------------ browser backend */
@@ -281,9 +303,7 @@ const browserBackend: Backend = {
   },
   async list(auctionId) {
     const all = await tx<StoredUpload[]>('readonly', (s) => s.index('auctionId').getAll(auctionId));
-    for (const item of all) {
-      if (!previews.has(item.id) && item.kind === 'photo') previews.set(item.id, URL.createObjectURL(item.blob));
-    }
+    for (const item of all) keepLocal(item.id, item.kind, item.blob, item.poster);
     void updateLeaveGuard().catch(() => undefined);
     return all.map(strip);
   },
@@ -417,7 +437,7 @@ function newId(): string {
 /** Keep the file on the device and send it in the background. Resolves once it is stored. */
 export async function enqueueUpload(input: NewUpload): Promise<void> {
   const item: StoredUpload = { ...input, id: newId(), state: 'queued', error: '', createdAt: Date.now() };
-  if (input.kind === 'photo') previews.set(item.id, URL.createObjectURL(input.blob));
+  keepLocal(item.id, input.kind, input.blob, input.poster);
   try {
     await backend().enqueue(item);
   } catch (e) {

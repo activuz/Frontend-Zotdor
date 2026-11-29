@@ -68,6 +68,7 @@ class PublicConfigView(APIView):
                 "videos_min": serializers.IntegerField(),
                 "videos_max": serializers.IntegerField(),
                 "video_max_s": serializers.IntegerField(),
+                "video_min_s": serializers.IntegerField(),
                 "min_bid_pct": serializers.IntegerField(),
                 "max_bid_pct": serializers.IntegerField(),
                 "topup_min": serializers.IntegerField(),
@@ -76,6 +77,7 @@ class PublicConfigView(APIView):
         )
     )
     def get(self, request: Request) -> Response:
+        from auctions.media import VIDEO_MIN_S
         from core.models import PlatformSettings
 
         s = PlatformSettings.load()
@@ -91,6 +93,8 @@ class PublicConfigView(APIView):
                 "videos_min": s.videos_min,
                 "videos_max": s.videos_max,
                 "video_max_s": s.video_max_s,
+                # Same limit the server enforces (auctions.media), so the phone can check first.
+                "video_min_s": VIDEO_MIN_S,
                 "min_bid_pct": s.min_bid_pct,
                 "max_bid_pct": s.max_bid_pct,
                 "topup_min": settings.TOPUP_MIN,
