@@ -28,13 +28,22 @@ export const CardSkeleton: React.FC = () => (
   </div>
 );
 
-/** Same grid as AuctionGrid. */
-export const CardGridSkeleton: React.FC<{ count?: number; label?: string }> = ({ count = 8, label = 'Yuklanmoqda' }) => (
+const GRID = 'grid grid-cols-1 min-[420px]:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3';
+
+/**
+ * One row of placeholder cards for every screen width: 1 on a phone, 2 on a wide phone,
+ * 3 on a tablet, 4 on a computer (the columns of AuctionGrid). Extra cards only on wide screens.
+ */
+const ROW_VISIBILITY = ['flex', 'hidden min-[420px]:flex', 'hidden md:flex', 'hidden lg:flex'];
+const visibility = (i: number) => ROW_VISIBILITY[i] ?? 'hidden lg:flex';
+
+/** Same grid as AuctionGrid, one row on every screen. */
+export const CardGridSkeleton: React.FC<{ count?: number; label?: string }> = ({ count = 4, label = 'Yuklanmoqda' }) => (
   <div>
     <Status label={label} />
-    <ul className="grid grid-cols-1 min-[420px]:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
+    <ul className={GRID}>
       {Array.from({ length: count }, (_, i) => (
-        <li key={i} className="flex">
+        <li key={i} className={visibility(i)}>
           <CardSkeleton />
         </li>
       ))}
@@ -43,14 +52,14 @@ export const CardGridSkeleton: React.FC<{ count?: number; label?: string }> = ({
 );
 
 /**
- * "Nothing found" in exactly the space the loading skeleton took (same grid, same number of
- * cards, kept invisible underneath), so the page does not jump when an empty answer arrives.
+ * "Nothing found" in exactly the space the loading skeleton took (same grid, same row of cards,
+ * kept invisible underneath), so the page does not jump when an empty answer arrives.
  */
 export const CardGridEmpty: React.FC<{ count?: number; title: string; text?: string }> = ({ count = 4, title, text }) => (
   <div className="relative">
-    <ul aria-hidden="true" className="invisible grid grid-cols-1 min-[420px]:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
+    <ul aria-hidden="true" className={`invisible ${GRID}`}>
       {Array.from({ length: count }, (_, i) => (
-        <li key={i} className="flex">
+        <li key={i} className={visibility(i)}>
           <CardSkeleton />
         </li>
       ))}
