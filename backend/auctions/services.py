@@ -189,9 +189,17 @@ def _apply_pin(auction: Auction, lat: float | None, lng: float | None, *, distri
 
 
 @transaction.atomic
-def create_draft(user: User, data: dict[str, Any]) -> Auction:
+def create_draft(user: User, data: dict[str, Any], auction_id: uuid.UUID | None = None) -> Auction:
+    """New draft. The client may choose the id (D-14) so it can go on without waiting; sending
+    the same id again returns the same draft instead of a second one."""
     _require_active_user(user)
-    auction = Auction(seller=user)
+    if auction_id is not None:
+        existing = Auction.objects.filter(id=auction_id).first()
+        if existing is not None:
+            if existing.seller_id != user.id:
+                raise DomainError("id_taken", "Bu identifikator band.", http.HTTP_409_CONFLICT)
+            return existing
+    auction = Auction(seller=user) if auction_id is None else Auction(id=auction_id, seller=user)
     if "district" not in data and user.district is not None:
         data = {**data, "district": user.district}
     _apply_fields(auction, data)
@@ -297,6 +305,7 @@ def add_media(
         raise
     if kind == AuctionMedia.Kind.PHOTO or django_settings.MEDIA_PROCESS_SYNC:
         media_store.process(item, settings.video_max_s)
+        submit_requested_after_media(auction_id)
     else:
         from auctions.tasks import process_video
 
@@ -457,6 +466,110 @@ def submit(auction_id: uuid.UUID, user: User) -> SubmitResult:
     _go_public(a, user)
     notify(user, "auction_published", "Auksioningiz eʼlon qilindi", a.title, f"/a/{a.id}")
     return SubmitResult(a, "published", results)
+
+
+# --- submit without waiting (D-14) --------------------------------------------------------------
+
+SUBMIT_REQUEST_TTL = timedelta(hours=24)
+_REQUEST_FIELDS = ["submit_requested_at", "submit_expected_photos", "submit_expected_videos", "updated_at"]
+
+
+def _clear_request(a: Auction) -> None:
+    a.submit_requested_at = None
+    a.submit_expected_photos = 0
+    a.submit_expected_videos = 0
+    a.save(update_fields=_REQUEST_FIELDS)
+
+
+def _defer_submit_check(auction_id: uuid.UUID) -> None:
+    from auctions.tasks import submit_when_ready
+
+    submit_when_ready.defer(auction_id=str(auction_id))
+
+
+@transaction.atomic
+def request_submit(auction_id: uuid.UUID, user: User, photos: int, videos: int) -> Auction:
+    """The seller pressed "Eʼlon qilish". `photos`/`videos`: how many files the phone has taken,
+    some of them maybe not uploaded yet. The worker submits once they are all here and ready."""
+    _require_active_user(user)
+    a = _lock(auction_id)
+    _own(a, user)
+    if a.status not in EDITABLE_STATUSES:
+        raise DomainError("not_editable", "Bu auksion allaqachon yuborilgan.", http.HTTP_409_CONFLICT)
+    a.submit_requested_at = timezone.now()
+    a.submit_expected_photos = max(0, min(photos, 50))
+    a.submit_expected_videos = max(0, min(videos, 10))
+    a.save(update_fields=_REQUEST_FIELDS)
+    transaction.on_commit(lambda: _defer_submit_check(a.id))
+    return a
+
+
+@transaction.atomic
+def cancel_submit_request(auction_id: uuid.UUID, user: User) -> Auction:
+    a = _lock(auction_id)
+    _own(a, user)
+    if a.submit_requested_at is not None:
+        _clear_request(a)
+    return a
+
+
+def try_requested_submit(auction_id: uuid.UUID) -> str:
+    """Submit a requested auction if its files are in. Returns what happened:
+    "none" (nothing requested), "waiting", "expired", "failed" or "submitted".
+    Called after each upload or processed video, and by tick() as a safety net."""
+    with transaction.atomic():
+        a = Auction.objects.select_for_update(skip_locked=True).filter(id=auction_id).first()
+        if a is None or a.submit_requested_at is None:
+            return "none"
+        if a.status not in EDITABLE_STATUSES:
+            _clear_request(a)
+            return "none"
+        media = list(a.media.values_list("kind", "status"))
+        processing = any(status == AuctionMedia.MediaStatus.PROCESSING for _, status in media)
+        arrived = {
+            kind: sum(1 for k, status in media if k == kind and status != AuctionMedia.MediaStatus.PROCESSING)
+            for kind in (AuctionMedia.Kind.PHOTO, AuctionMedia.Kind.VIDEO)
+        }
+        complete = (
+            not processing
+            and arrived[AuctionMedia.Kind.PHOTO] >= a.submit_expected_photos
+            and arrived[AuctionMedia.Kind.VIDEO] >= a.submit_expected_videos
+        )
+        if not complete:
+            if a.submit_requested_at > timezone.now() - SUBMIT_REQUEST_TTL:
+                return "waiting"
+            _clear_request(a)
+            notify(
+                a.seller,
+                "auction_submit_failed",
+                "Eʼlon yuborilmadi",
+                "Rasm yoki videolar 24 soat ichida yetib kelmadi. Ilovani ochib, ularni qayta yuboring.",
+                f"/sell/{a.id}?step=media",
+            )
+            return "expired"
+        _clear_request(a)
+        seller = a.seller
+    try:
+        result = submit(auction_id, seller)
+    except DomainError as exc:
+        link = f"/sell/{auction_id}?step=review"
+        notify(seller, "auction_submit_failed", "Eʼlon yuborilmadi", exc.message, link)
+        return "failed"
+    if result.outcome == "rejected":
+        notify(
+            seller,
+            "auction_rejected",
+            "Eʼlonda tuzatish kerak",
+            result.auction.rejection_reason,
+            f"/sell/{auction_id}?step=review",
+        )
+    return "submitted"
+
+
+def submit_requested_after_media(auction_id: uuid.UUID) -> None:
+    """After a file arrived or finished processing: check a pending request (outside requests)."""
+    if Auction.objects.filter(id=auction_id, submit_requested_at__isnull=False).exists():
+        transaction.on_commit(lambda: _defer_submit_check(auction_id))
 
 
 @transaction.atomic
@@ -752,8 +865,11 @@ def _notify_watchers(a: Auction, title: str, *, exclude: set[Any] | None = None)
 
 def tick() -> dict[str, int]:
     """Advance time-based states. Idempotent; safe to run every minute from several workers."""
-    counts = {"started": 0, "ended": 0, "expired": 0}
+    counts = {"started": 0, "ended": 0, "expired": 0, "submitted": 0}
     now = timezone.now()
+    for aid in Auction.objects.filter(submit_requested_at__isnull=False).values_list("id", flat=True):
+        if try_requested_submit(aid) == "submitted":
+            counts["submitted"] += 1
     for aid in Auction.objects.filter(status=Status.SCHEDULED, starts_at__lte=now).values_list(
         "id", flat=True
     ):

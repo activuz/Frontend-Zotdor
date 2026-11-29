@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { Check, MapPin } from 'lucide-react';
-import { useMe, useRegions, type Region } from '../auth/api';
+import { Clock3, MapPin } from 'lucide-react';
+import { useMe, useRegions, type Me, type Region } from '../auth/api';
 import { useWallet } from '../wallet/api';
 import { commissionFor, usePublicConfig, useTaxonomy, type PublicConfig } from '../reference/api';
 import { useAuction, useMyAuctions, type AuctionDetail } from '../auctions/api';
@@ -10,19 +10,102 @@ import { formatDateTime, formatDuration, formatSom } from '../../lib/format';
 import { mediaUrl } from '../../api/http';
 import { useNow } from '../../lib/useNow';
 import { EmptyState, PageError, PageLoading } from '../../components/ui/PageState';
+import { ListSkeleton } from '../../components/ui/Skeleton';
 import { Button, ButtonLink } from '../../components/ui/Button';
 import { Alert, Field, inputClass, MoneyInput } from '../../components/ui/Field';
 import { Modal } from '../../components/ui/Modal';
 import { CameraStep } from './Camera';
 import { LocationPicker } from '../location/LocationPicker';
 import { MapView } from '../location/MapView';
-import { useCreateDraft, useDeleteDraft, useSaveDraft, useSubmitAuction, type SubmitResult } from './api';
-import { flushDraft, pendingPatch, saveDraftLater, useDraftSync } from './draftSync';
-import { inAppUploads, pendingBackgroundSubmit, submitInBackground, useUploads } from './uploads';
+import { useDeleteDraft, useSaveDraft } from './api';
+import {
+  cancelSubmit,
+  discardLocalDraft,
+  flushDraft,
+  pendingPatch,
+  saveDraftLater,
+  startDraft,
+  submitLater,
+  useDraftSync,
+} from './draftSync';
+import { inAppUploads, submitInBackground, useUploads } from './uploads';
 
 /** A value the server has not accepted yet (undefined = not in the pending patch). */
 function pick<T>(pending: T | null | undefined, server: T | null | undefined): T | null {
   return pending !== undefined ? (pending ?? null) : (server ?? null);
+}
+
+function newDraftId(): string {
+  if (typeof crypto.randomUUID === 'function') return crypto.randomUUID();
+  const b = crypto.getRandomValues(new Uint8Array(16));
+  b[6] = (b[6] & 0x0f) | 0x40;
+  b[8] = (b[8] & 0x3f) | 0x80;
+  const h = [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
+  return [h.slice(0, 8), h.slice(8, 12), h.slice(12, 16), h.slice(16, 20), h.slice(20)].join('-');
+}
+
+/** The local copy of a draft the server has not created yet (draftSync sends it). */
+function blankDraft(id: string, me: Me | null | undefined): AuctionDetail {
+  const district = me?.district ? { id: me.district.id, name: me.district.name } : null;
+  const region = me?.region ? { id: me.region.id, name: me.region.name } : null;
+  return {
+    id,
+    title: '',
+    status: 'draft',
+    cover: null,
+    preview_video: null,
+    asking_price: null,
+    top_bid_amount: null,
+    bidders_count: 0,
+    active_bids_count: 0,
+    starts_at: null,
+    ends_at: null,
+    region,
+    district,
+    distance_km: null,
+    animal_type: null,
+    animal_class: null,
+    age_label: '',
+    weight_kg: null,
+    weight_is_estimated: true,
+    is_watched: false,
+    media: [],
+    description: '',
+    direction: null,
+    breed: null,
+    breed_other: '',
+    age_months: null,
+    min_bid: null,
+    max_bid: null,
+    seller: {
+      id: me?.id ?? '',
+      display_name: '',
+      rating_avg: null,
+      rating_count: 0,
+      deals_count: 0,
+      member_since: new Date().toISOString(),
+      region,
+    },
+    my_bid: null,
+    owner: {
+      hold_amount: null,
+      decision_deadline: null,
+      can_cancel: false,
+      can_accept_now: false,
+      early_accept_from: null,
+      rejection_reason: '',
+      checks: [],
+      pin: null,
+      submit_requested_at: null,
+    },
+    deal_id: null,
+    is_owner: true,
+    start_now: true,
+    duration_minutes: null,
+    decision_deadline: null,
+    published_at: null,
+    area: null,
+  };
 }
 
 /* ------------------------------------------------------------------ start screen */
@@ -32,7 +115,7 @@ export const SellStartPage: React.FC = () => {
   const { data: me } = useMe();
   const mine = useMyAuctions();
   const wallet = useWallet();
-  const create = useCreateDraft();
+  const queryClient = useQueryClient();
   const drafts = mine.data?.filter((a) => a.status === 'draft' || a.status === 'rejected') ?? [];
 
   return (
@@ -50,22 +133,20 @@ export const SellStartPage: React.FC = () => {
           </Link>
         </Alert>
       )}
-      {create.isError && <Alert>{create.error.message}</Alert>}
       <Button
         variant="primary"
         className="w-full"
-        disabled={create.isPending}
-        onClick={() =>
-          create.mutate(
-            { district_id: me?.district?.id ?? null, start_now: true },
-            { onSuccess: (a) => navigate(`/sell/${a.id}`) },
-          )
-        }
+        onClick={() => {
+          // The draft opens at once; the server creates it in the background (draftSync).
+          const id = newDraftId();
+          startDraft(queryClient, id, { district_id: me?.district?.id ?? null, start_now: true }, blankDraft(id, me));
+          navigate(`/sell/${id}`);
+        }}
       >
-        {create.isPending ? 'Yaratilmoqda…' : 'Yangi auksion boshlash'}
+        Yangi auksion boshlash
       </Button>
 
-      {mine.isPending && <PageLoading />}
+      {mine.isPending && <ListSkeleton rows={2} />}
       {mine.isError && <PageError message={mine.error.message} onRetry={() => void mine.refetch()} />}
       {drafts.length > 0 && (
         <section aria-labelledby="drafts-title">
@@ -105,27 +186,31 @@ type StepKey = (typeof STEPS)[number]['key'];
 
 export const SellWizardPage: React.FC = () => {
   const { id = '' } = useParams();
-  const auction = useAuction(id);
+  const sync = useDraftSync(id);
+  const queryClient = useQueryClient();
+  const { data: me } = useMe();
+  // Not on the server yet (created in the background): work from the local copy meanwhile.
+  const auction = useAuction(id, { enabled: !sync.creating });
   const config = usePublicConfig();
-  const [result, setResult] = useState<SubmitResult | null>(null);
+  const local = sync.creating
+    ? (queryClient.getQueryData<AuctionDetail>(['auction', id]) ?? blankDraft(id, me ?? null))
+    : undefined;
+  const a = auction.data ?? local;
 
-  if (result) return <SubmitOutcome result={result} onFix={() => setResult(null)} />;
-  if (auction.isPending || config.isPending) return <PageLoading />;
-  if (auction.isError) return <PageError message={auction.error.message} onRetry={() => void auction.refetch()} />;
   if (config.isError) return <PageError message={config.error.message} onRetry={() => void config.refetch()} />;
-  const a = auction.data;
+  if (!a || !config.data) {
+    if (auction.isError) return <PageError message={auction.error.message} onRetry={() => void auction.refetch()} />;
+    return <PageLoading />;
+  }
   if (!a.is_owner) return <EmptyState title="Bu qoralama sizniki emas" />;
   if (a.status !== 'draft' && a.status !== 'rejected')
     return <EmptyState title="Auksion allaqachon yuborilgan" action={{ to: `/a/${a.id}`, label: 'Auksionni ochish' }} />;
+  if (sync.submitting || a.owner?.submit_requested_at) return <SubmitQueued auction={a} />;
 
-  return <Wizard key={a.id} auction={a} config={config.data} onSubmitted={setResult} />;
+  return <Wizard key={a.id} auction={a} config={config.data} />;
 };
 
-const Wizard: React.FC<{ auction: AuctionDetail; config: PublicConfig; onSubmitted: (r: SubmitResult) => void }> = ({
-  auction,
-  config,
-  onSubmitted,
-}) => {
+const Wizard: React.FC<{ auction: AuctionDetail; config: PublicConfig }> = ({ auction, config }) => {
   const [params, setParams] = useSearchParams();
   const raw = params.get('step');
   const step: StepKey = STEPS.some((s) => s.key === raw) ? (raw as StepKey) : 'details';
@@ -139,9 +224,7 @@ const Wizard: React.FC<{ auction: AuctionDetail; config: PublicConfig; onSubmitt
   return (
     <div className="max-w-xl mx-auto space-y-5">
       <h1 className="font-display text-[28px] text-ink">Auksion ochish</h1>
-      {auction.status === 'rejected' && auction.owner?.rejection_reason && (
-        <Alert>Avvalgi urinish rad etildi: {auction.owner.rejection_reason}</Alert>
-      )}
+      {auction.status === 'rejected' && <Rejected auction={auction} onFix={go} />}
       <ol className="grid grid-cols-4 gap-1" aria-label="Bosqichlar">
         {STEPS.map((s, i) => (
           <li key={s.key}>
@@ -166,11 +249,6 @@ const Wizard: React.FC<{ auction: AuctionDetail; config: PublicConfig; onSubmitt
           )}
         </Alert>
       )}
-      {sync.saving && (
-        <p role="status" className="text-[13px] text-ink-muted">
-          Saqlanmoqda…
-        </p>
-      )}
       {step === 'details' && <DetailsStep auction={auction} onNext={() => go('time')} />}
       {step === 'time' && <TimeStep auction={auction} config={config} onNext={() => go('media')} />}
       {step === 'media' && (
@@ -181,7 +259,7 @@ const Wizard: React.FC<{ auction: AuctionDetail; config: PublicConfig; onSubmitt
           </Button>
         </div>
       )}
-      {step === 'review' && <ReviewStep auction={auction} config={config} onGo={go} onSubmitted={onSubmitted} />}
+      {step === 'review' && <ReviewStep auction={auction} config={config} onGo={go} />}
       <DeleteDraft auctionId={auction.id} />
     </div>
   );
@@ -450,13 +528,19 @@ const PinField: React.FC<{ auction: AuctionDetail; onPinned: (a: AuctionDetail) 
   const save = useSaveDraft(a.id);
   const [picking, setPicking] = useState(false);
   const pin = a.owner?.pin ?? null;
+  // The server picks the district from the point, so this one waits for its answer; the draft
+  // may still be on its way to the server (draftSync), so that goes first.
   const set = (point: { lat: number; lng: number } | null) =>
-    save.mutate(point ?? { lat: null, lng: null }, {
-      onSuccess: (next) => {
-        setPicking(false);
-        onPinned(next);
-      },
-    });
+    void flushDraft(a.id)
+      .catch(() => undefined)
+      .then(() =>
+        save.mutate(point ?? { lat: null, lng: null }, {
+          onSuccess: (next) => {
+            setPicking(false);
+            onPinned(next);
+          },
+        }),
+      );
 
   return (
     <fieldset className="space-y-2 rounded-2xl border border-line bg-surface p-4">
@@ -626,59 +710,36 @@ const ReviewStep: React.FC<{
   auction: AuctionDetail;
   config: PublicConfig;
   onGo: (s: StepKey) => void;
-  onSubmitted: (r: SubmitResult) => void;
-}> = ({ auction: a, config, onGo, onSubmitted }) => {
+}> = ({ auction: a, config, onGo }) => {
   const wallet = useWallet();
-  const submit = useSubmitAuction(a.id);
+  const queryClient = useQueryClient();
   const sync = useDraftSync(a.id);
   const uploads = useUploads(a.id);
-  const [later, setLater] = useState(() => pendingBackgroundSubmit(a.id));
-  const [waitThenSubmit, setWaitThenSubmit] = useState(false);
-  const [prepError, setPrepError] = useState('');
   const price = a.asking_price ?? 0;
   const hold = commissionFor(price, config.commission_rate_bp);
   const onDevice = uploads.filter((u) => u.state !== 'failed');
   const failedUploads = uploads.length - onDevice.length;
-  const notFailed = (kind: 'photo' | 'video') =>
+  // Files still on the phone count: the server waits for them (D-14), the seller does not.
+  const taken = (kind: 'photo' | 'video') =>
     a.media.filter((m) => m.kind === kind && m.status !== 'failed').length + onDevice.filter((u) => u.kind === kind).length;
-  const photos = notFailed('photo');
-  const videos = notFailed('video');
-  const processing = a.media.some((m) => m.status === 'processing');
-  const busy = onDevice.length > 0 || processing;
+  const photos = taken('photo');
+  const videos = taken('video');
   const short = wallet.data ? Math.max(0, hold - wallet.data.available) : 0;
   const cover = a.media.find((m) => m.kind === 'photo' && m.status === 'ready');
+  const missing = [
+    !a.animal_type && 'hayvon turi',
+    !a.animal_class && 'toifa',
+    !a.age_months && 'yoshi',
+    !a.asking_price && 'narx',
+    !a.district && 'tuman',
+    !a.duration_minutes && 'davomiylik',
+  ].filter(Boolean);
 
-  const publish = async () => {
-    setPrepError('');
-    try {
-      await flushDraft(a.id);
-    } catch (e) {
-      setPrepError(e instanceof Error ? e.message : 'Maʼlumotlarni saqlab boʻlmadi.');
-      return;
-    }
-    if (!busy) {
-      submit.mutate(undefined, { onSuccess: onSubmitted });
-    } else if (inAppUploads()) {
-      if (await submitInBackground(a.id)) setLater(true);
-      else setPrepError('Ilova eskirgan. Uni yangilang yoki fayllar yuklanishini kuting.');
-    } else {
-      setWaitThenSubmit(true);
-    }
+  const publish = () => {
+    submitLater(queryClient, a.id, photos, videos);
+    // The app also keeps it, so it is sent even if the app is closed before the page can.
+    if (inAppUploads()) void submitInBackground(a.id, photos, videos);
   };
-
-  // Browser: the page itself waits for the queue and the video, then submits once.
-  const fired = React.useRef(false);
-  React.useEffect(() => {
-    if (!waitThenSubmit || busy || fired.current) return;
-    fired.current = true;
-    submit.mutate(undefined, {
-      onSuccess: onSubmitted,
-      onError: () => {
-        fired.current = false;
-        setWaitThenSubmit(false);
-      },
-    });
-  }, [waitThenSubmit, busy, submit, onSubmitted]);
 
   const rows: [string, string, StepKey][] = [
     ['Mol', [a.animal_type?.name, a.animal_class?.name, a.breed?.name ?? a.breed_other].filter(Boolean).join(' · ') || '—', 'details'],
@@ -713,6 +774,7 @@ const ReviewStep: React.FC<{
         </dl>
       </section>
 
+      {missing.length > 0 && <Alert tone="warning">Toʻldirilmagan: {missing.join(', ')}.</Alert>}
       {photos < config.photos_min || videos < config.videos_min ? (
         <Alert tone="warning">
           Kamida {config.photos_min} ta rasm va {config.videos_min} ta video kerak.
@@ -720,24 +782,6 @@ const ReviewStep: React.FC<{
       ) : null}
       {failedUploads > 0 && (
         <Alert>{failedUploads} ta faylni yuborib boʻlmadi. Media bosqichida qayta urining yoki oʻchiring.</Alert>
-      )}
-      {busy && !later && !waitThenSubmit && (
-        <Alert tone="info">
-          {onDevice.length > 0 ? `${onDevice.length} ta fayl yuborilmoqda.` : 'Video qayta ishlanmoqda.'} Kutish shart
-          emas: “Eʼlon qilish”ni bossangiz, tayyor boʻlishi bilan eʼlon oʻzi yuboriladi.
-        </Alert>
-      )}
-      {later && (
-        <Alert tone="info">
-          Fayllar yuklanib, video tayyor boʻlgach auksion avtomatik eʼlonga yuboriladi. Ilovani yopsangiz ham ish davom
-          etadi, natija bildirishnoma bilan keladi.
-        </Alert>
-      )}
-      {waitThenSubmit && (
-        <Alert tone="info">
-          Fayllar yuborilmoqda ({onDevice.length} ta qoldi). Tugashi bilan eʼlon avtomatik yuboriladi. Sahifani
-          yopmang.
-        </Alert>
       )}
 
       <section className="rounded-2xl border border-line bg-surface p-4 space-y-1">
@@ -756,30 +800,26 @@ const ReviewStep: React.FC<{
         )}
       </section>
 
-      {submit.isError && <Alert>{submit.error.message}</Alert>}
-      {prepError && <Alert>{prepError}</Alert>}
+      {sync.error && sync.step === 'review' && <Alert>{sync.error}</Alert>}
       <Button
         variant="primary"
         className="w-full"
         disabled={
-          submit.isPending ||
           short > 0 ||
           failedUploads > 0 ||
-          Boolean(sync.error) ||
-          later ||
-          waitThenSubmit ||
+          missing.length > 0 ||
           photos < config.photos_min ||
           videos < config.videos_min
         }
-        onClick={() => void publish()}
+        onClick={publish}
       >
-        {submit.isPending ? 'Tekshirilmoqda…' : 'Eʼlon qilish'}
+        Eʼlon qilish
       </Button>
     </div>
   );
 };
 
-/* ------------------------------------------------------------------ result */
+/* ------------------------------------------------------------------ after "Eʼlon qilish" */
 
 const FIX_STEP: Record<string, StepKey> = {
   text_contacts: 'details',
@@ -790,62 +830,62 @@ const FIX_STEP: Record<string, StepKey> = {
   media_duplicate: 'media',
 };
 
-const SubmitOutcome: React.FC<{ result: SubmitResult; onFix: () => void }> = ({ result, onFix }) => {
-  const [, setParams] = useSearchParams();
-  const a = result.auction;
-  const problems = result.checks.filter((c) => c.result !== 'pass');
-
-  if (result.outcome === 'published')
-    return (
-      <div className="max-w-xl mx-auto space-y-4 text-center py-8">
-        <Check className="mx-auto w-12 h-12 text-success" aria-hidden="true" />
-        <h1 className="font-display text-[28px] text-ink">Auksion eʼlon qilindi</h1>
-        <p className="text-[17px] text-ink">
-          {a.status === 'live' ? 'Auksion boshlandi.' : a.starts_at ? `Auksion ${formatDateTime(a.starts_at)} da boshlanadi.` : ''}
-        </p>
-        <ButtonLink to={`/a/${a.id}`} variant="primary">
-          Auksionni ochish
-        </ButtonLink>
-      </div>
-    );
-
-  if (result.outcome === 'pending_review')
-    return (
-      <div className="max-w-xl mx-auto space-y-4 py-8">
-        <h1 className="font-display text-[28px] text-ink">Moderatorga yuborildi</h1>
-        <p className="text-[17px] text-ink">Moderator tekshiradi. Natija Telegram orqali keladi.</p>
-        {problems.length > 0 && (
-          <ul className="space-y-1 text-[15px] text-warning">
-            {problems.map((c) => (
-              <li key={c.check_name}>{c.message}</li>
-            ))}
-          </ul>
-        )}
-        <ButtonLink to={`/a/${a.id}`}>Auksionni ochish</ButtonLink>
-      </div>
-    );
-
+/**
+ * Shown right after "Eʼlon qilish" and while the queued request is pending: nothing to wait
+ * for here. Files finish uploading, videos are processed and the checks run on the server; the
+ * seller gets a notification with the result (D-14).
+ */
+const SubmitQueued: React.FC<{ auction: AuctionDetail }> = ({ auction: a }) => {
+  const queryClient = useQueryClient();
+  const [error, setError] = useState('');
   return (
-    <div className="max-w-xl mx-auto space-y-4 py-8">
-      <h1 className="font-display text-[28px] text-ink">Tuzatish kerak</h1>
-      <p className="text-[15px] text-ink-muted">Eʼlon tekshiruvdan oʻtmadi. Quyidagilarni tuzatib, qayta yuboring.</p>
+    <div className="max-w-xl mx-auto space-y-4 py-8 text-center">
+      <Clock3 className="mx-auto w-12 h-12 text-brand" aria-hidden="true" />
+      <h1 className="font-display text-[28px] text-ink">Eʼlon qayta ishlanmoqda</h1>
+      <p className="text-[17px] text-ink">
+        Yuborilishi bilan sizga xabar beramiz. Kutish shart emas, bu sahifani yopishingiz mumkin.
+      </p>
+      <div className="flex flex-col gap-2 sm:flex-row sm:justify-center">
+        <ButtonLink to="/me/auctions" variant="primary">
+          Auksionlarim
+        </ButtonLink>
+        <ButtonLink to="/">Bosh sahifa</ButtonLink>
+      </div>
+      {error && <Alert>{error}</Alert>}
+      <button
+        type="button"
+        className="min-h-touch text-[15px] font-semibold text-ink-muted underline"
+        onClick={() =>
+          void cancelSubmit(queryClient, a.id).catch((e: unknown) =>
+            setError(e instanceof Error ? e.message : 'Bekor qilib boʻlmadi.'),
+          )
+        }
+      >
+        Bekor qilish va tahrirlash
+      </button>
+    </div>
+  );
+};
+
+/** A rejected draft: what failed, with a button to the step that fixes it. */
+const Rejected: React.FC<{ auction: AuctionDetail; onFix: (s: StepKey) => void }> = ({ auction: a, onFix }) => {
+  const problems = (a.owner?.checks ?? []).filter((c) => c.result === 'fail');
+  if (problems.length === 0)
+    return a.owner?.rejection_reason ? <Alert>Avvalgi urinish rad etildi: {a.owner.rejection_reason}</Alert> : null;
+  return (
+    <section aria-label="Tuzatish kerak" className="space-y-2">
+      <p className="text-[15px] font-semibold text-ink">Eʼlon tekshiruvdan oʻtmadi. Tuzatib, qayta yuboring:</p>
       <ul className="space-y-2">
         {problems.map((c) => (
           <li key={c.check_name} className="flex items-center justify-between gap-3 rounded-2xl border border-line bg-surface p-3">
-            <span className={`text-[15px] ${c.result === 'fail' ? 'text-danger' : 'text-warning'}`}>{c.message}</span>
-            <Button
-              className="shrink-0 px-3"
-              onClick={() => {
-                setParams({ step: FIX_STEP[c.check_name] ?? 'details' });
-                onFix();
-              }}
-            >
+            <span className="text-[15px] text-danger">{c.message}</span>
+            <Button className="shrink-0 px-3" onClick={() => onFix(FIX_STEP[c.check_name] ?? 'details')}>
               Tuzatish
             </Button>
           </li>
         ))}
       </ul>
-    </div>
+    </section>
   );
 };
 
@@ -869,7 +909,14 @@ const DeleteDraft: React.FC<{ auctionId: string }> = ({ auctionId }) => {
             variant="danger"
             className="flex-1"
             disabled={remove.isPending}
-            onClick={() => remove.mutate(undefined, { onSuccess: () => navigate('/sell', { replace: true }) })}
+            onClick={() => {
+              // Still only on this device: forget it here, nothing to delete on the server.
+              if (discardLocalDraft(auctionId)) {
+                navigate('/sell', { replace: true });
+                return;
+              }
+              remove.mutate(undefined, { onSuccess: () => navigate('/sell', { replace: true }) });
+            }}
           >
             Oʻchirish
           </Button>

@@ -186,6 +186,7 @@ class OwnerInfoSerializer(serializers.Serializer[Any]):
     rejection_reason = serializers.CharField()
     checks = CheckSerializer(many=True)
     pin = PointSerializer(allow_null=True)
+    submit_requested_at = serializers.DateTimeField(allow_null=True)
 
 
 class AuctionDetailSerializer(AuctionListSerializer):
@@ -263,6 +264,7 @@ class AuctionDetailSerializer(AuctionListSerializer):
             "rejection_reason": obj.rejection_reason,
             "checks": CheckSerializer(checks, many=True).data,
             "pin": pinned_point(obj),
+            "submit_requested_at": obj.submit_requested_at,
         }
 
     def get_deal_id(self, obj: Auction) -> str | None:
@@ -271,6 +273,13 @@ class AuctionDetailSerializer(AuctionListSerializer):
         if deal is not None and viewer is not None and viewer.id in (deal.seller_id, deal.buyer_id):
             return str(deal.id)
         return None
+
+
+class SubmitRequestSerializer(serializers.Serializer[Any]):
+    """How many files the phone has taken (some may still be uploading)."""
+
+    photos = serializers.IntegerField(min_value=0, max_value=50)
+    videos = serializers.IntegerField(min_value=0, max_value=10)
 
 
 class DraftSerializer(serializers.Serializer[Any]):
@@ -368,3 +377,9 @@ class MyBidRowSerializer(serializers.Serializer[Any]):
 
 def media_settings() -> dict[str, Any]:
     return {"photo_max_bytes": settings.PHOTO_MAX_BYTES, "video_max_bytes": settings.VIDEO_MAX_BYTES}
+
+
+class DraftCreateSerializer(DraftSerializer):
+    """A new draft; `id` lets the client go on without waiting for the answer (D-14)."""
+
+    id = serializers.UUIDField(required=False)

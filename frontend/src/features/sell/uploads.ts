@@ -2,6 +2,8 @@ import { useEffect, useSyncExternalStore } from 'react';
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { api, apiOrigin, ApiError, currentCsrfToken } from '../../api/http';
 import { nativeBridge, onNativeEvent } from '../notifications/native';
+import type { CaptureSession, Media } from './api';
+import { flushDraft } from './draftSync';
 
 /**
  * Upload queue for the sell wizard (F2 step 3, docs/ARCHITECTURE.md D-14).
@@ -11,7 +13,9 @@ import { nativeBridge, onNativeEvent } from '../notifications/native';
  * - the Android app: the file is handed to the app, which uploads it with WorkManager and keeps
  *   going after the app is closed (android/.../UploadWorker.kt);
  * - a browser: IndexedDB, uploaded while the page is open and resumed when it is opened again.
- * Every file still carries its capture session: the server checks freshness as before (BR-14).
+ * The camera does not wait for a capture session either: the uploader opens one right before it
+ * sends a file, so the server still checks that every file arrived within a live session (BR-14).
+ * A file waits until its draft exists on the server (draftSync creates it in the background).
  */
 
 export type UploadKind = 'photo' | 'video';
@@ -31,14 +35,12 @@ export interface NewUpload {
   kind: UploadKind;
   blob: Blob;
   fileName: string;
-  sessionId: string;
   meta: Record<string, string | number>;
 }
 
 interface StoredUpload extends PendingUpload {
   blob: Blob;
   fileName: string;
-  sessionId: string;
   meta: Record<string, string | number>;
 }
 
@@ -75,8 +77,29 @@ async function refresh(auctionId: string) {
   setList(auctionId, await backend().list(auctionId));
 }
 
+/** Local picture of a file: by upload id while it is on the device, then by the server's media
+ * id until the server's own thumbnail is ready, so the tile never goes blank in between. */
 export function previewOf(id: string): string | undefined {
   return previews.get(id);
+}
+
+function handOverPreview(uploadId: string, mediaId: string) {
+  const url = previews.get(uploadId);
+  if (!url) return;
+  previews.delete(uploadId);
+  previews.set(mediaId, url);
+}
+
+/* ------------------------------------------------------------------ capture sessions */
+
+const sessions = new Map<string, CaptureSession>();
+
+async function sessionFor(auctionId: string): Promise<string> {
+  const known = sessions.get(auctionId);
+  if (known && new Date(known.expires_at).getTime() - Date.now() > 60_000) return known.id;
+  const fresh = await api<CaptureSession>('POST', '/media/capture-sessions', { auction_id: auctionId });
+  sessions.set(auctionId, fresh);
+  return fresh.id;
 }
 
 function dropPreview(id: string) {
@@ -149,14 +172,25 @@ async function pump(): Promise<void> {
       await put({ ...next, state: 'uploading' });
       await refresh(next.auctionId);
       try {
-        const form = new FormData();
-        form.append('file', new File([next.blob], next.fileName, { type: next.blob.type }));
-        form.append('kind', next.kind);
-        form.append('capture_session_id', next.sessionId);
-        form.append('client_meta', JSON.stringify(next.meta));
-        await api('POST', `/auctions/${next.auctionId}/media`, form);
+        await flushDraft(next.auctionId); // the draft must exist on the server first
+        const send = async () => {
+          const form = new FormData();
+          form.append('file', new File([next.blob], next.fileName, { type: next.blob.type }));
+          form.append('kind', next.kind);
+          form.append('capture_session_id', await sessionFor(next.auctionId));
+          form.append('client_meta', JSON.stringify(next.meta));
+          return api<Media>('POST', `/auctions/${next.auctionId}/media`, form);
+        };
+        let media: Media;
+        try {
+          media = await send();
+        } catch (e) {
+          if (!(e instanceof ApiError && e.code === 'capture_session_expired')) throw e;
+          sessions.delete(next.auctionId);
+          media = await send();
+        }
         await del(next.id);
-        dropPreview(next.id);
+        handOverPreview(next.id, media.id);
         await refresh(next.auctionId);
         uploaded(next.auctionId);
         backoff = 5_000;
@@ -240,7 +274,6 @@ const nativeBackend: Backend = {
       kind: item.kind,
       fileName: item.fileName,
       mime: item.blob.type || 'application/octet-stream',
-      sessionId: item.sessionId,
       meta: JSON.stringify(item.meta),
       apiOrigin: apiOrigin(),
       csrf: await currentCsrfToken(),
@@ -275,6 +308,7 @@ const nativeBackend: Backend = {
   start() {
     onNativeEvent((event) => {
       if (event.type === 'uploads') {
+        if (event.uploadId && event.mediaId) handOverPreview(event.uploadId, event.mediaId);
         void refresh(event.auctionId);
         uploaded(event.auctionId);
       }
@@ -341,15 +375,30 @@ export function useUploads(auctionId: string): PendingUpload[] {
   );
 }
 
-/** Android app: upload what is left, wait for video processing, then submit — even if closed. */
-export async function submitInBackground(auctionId: string): Promise<boolean> {
+/**
+ * Android app: also hand "Eʼlon qilish" to the app, which sends it with the files even if the
+ * app is closed before the page could (offline). The server ignores a repeated request.
+ */
+export async function submitInBackground(auctionId: string, photos: number, videos: number): Promise<boolean> {
   const app = nativeBridge();
   if (!app?.submitWhenReady) return false;
   return app.submitWhenReady(
-    JSON.stringify({ auctionId, apiOrigin: apiOrigin(), csrf: await currentCsrfToken(), origin: window.location.origin }),
+    JSON.stringify({
+      auctionId,
+      photos,
+      videos,
+      apiOrigin: apiOrigin(),
+      csrf: await currentCsrfToken(),
+      origin: window.location.origin,
+    }),
   );
 }
 
-export function pendingBackgroundSubmit(auctionId: string): boolean {
-  return Boolean(nativeBridge()?.pendingSubmit?.(auctionId));
+/** Start sending files left from an earlier visit (called once when the app starts). */
+export function resumeUploads(): void {
+  try {
+    backend();
+  } catch {
+    // IndexedDB unavailable: nothing to resume.
+  }
 }

@@ -14,6 +14,7 @@ import {
 import { usePublicConfig } from '../reference/api';
 import { formatDate, formatDateTime, formatSom } from '../../lib/format';
 import { PageError, PageLoading } from '../../components/ui/PageState';
+import { ListSkeleton } from '../../components/ui/Skeleton';
 import { Button } from '../../components/ui/Button';
 import { Alert, Field, inputClass, MoneyInput } from '../../components/ui/Field';
 
@@ -189,7 +190,7 @@ const History: React.FC = () => {
         Operatsiyalar tarixi
       </h2>
 
-      {entries.isPending && <PageLoading />}
+      {entries.isPending && <ListSkeleton />}
       {entries.isError && <PageError message={entries.error.message} onRetry={() => void entries.refetch()} />}
       {entries.isSuccess && entries.data.pages[0].results.length === 0 && (
         <p className="mt-3 text-[15px] text-ink-muted">Hali operatsiyalar yoʻq.</p>
@@ -245,7 +246,7 @@ const Refunds: React.FC = () => {
       <h2 id="refund-title" className="font-display text-[20px] text-ink">
         Pulni qaytarish
       </h2>
-      {list.isPending && <PageLoading />}
+      {list.isPending && <ListSkeleton rows={3} />}
       {list.isError && <PageError message={list.error.message} onRetry={() => void list.refetch()} />}
       {list.isSuccess && list.data.length > 0 && (
         <ul className="bg-surface rounded-2xl border border-line divide-y divide-line">

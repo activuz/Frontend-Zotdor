@@ -5,7 +5,8 @@ import { useRegions } from '../auth/api';
 import { useTaxonomy } from '../reference/api';
 import { useFeed, type FeedFilters, type FeedSort } from './api';
 import { AuctionGrid } from './AuctionCard';
-import { EmptyState, PageError, PageLoading } from '../../components/ui/PageState';
+import { EmptyState, PageError } from '../../components/ui/PageState';
+import { CardGridSkeleton } from '../../components/ui/Skeleton';
 import { Button } from '../../components/ui/Button';
 import { inputClass, MoneyInput } from '../../components/ui/Field';
 
@@ -113,7 +114,7 @@ export const SearchPage: React.FC = () => {
 
       {showFilters && <Filters filters={filters} update={update} onReset={() => setParams({}, { replace: true })} />}
 
-      {feed.isPending && <PageLoading />}
+      {feed.isPending && <CardGridSkeleton />}
       {feed.isError && <PageError message={feed.error.message} onRetry={() => void feed.refetch()} />}
       {feed.isSuccess && items.length === 0 && (
         <EmptyState title="Hech narsa topilmadi" text="Filtrlarni oʻzgartirib koʻring." />

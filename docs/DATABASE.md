@@ -101,6 +101,8 @@ Boshlang‘ich qiymatlar fixture sifatida beriladi. **Mahsulot egasi tasdiqlamag
 | top_bid_amount | bigint NULL | denormal |
 | active_bids_count, bidders_count | int default 0 | denormal |
 | rejection_reason, moderation_note, cancel_reason | text NULL | |
+| submit_requested_at | timestamptz NULL | "Eʼlon qilish" bosilgan, worker fayllarni kutmoqda (D-14) |
+| submit_expected_photos, submit_expected_videos | smallint, default 0 | Telefonda olingan fayllar soni: shuncha yetib kelganda yuboriladi |
 | created_at, updated_at | timestamptz | |
 
 Indekslar: `(status, ends_at)`, `(status, starts_at)`, `(district_id) WHERE status IN ('scheduled','live')`, `(animal_type_id, status)`, `(seller_id, status)`.

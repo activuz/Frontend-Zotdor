@@ -6,6 +6,11 @@ urlpatterns = [
     path("auctions", views.AuctionListView.as_view(), name="auctions"),
     path("auctions/<uuid:auction_id>", views.AuctionDetailView.as_view(), name="auction-detail"),
     path("auctions/<uuid:auction_id>/submit", views.SubmitView.as_view(), name="auction-submit"),
+    path(
+        "auctions/<uuid:auction_id>/submit-request",
+        views.SubmitRequestView.as_view(),
+        name="auction-submit-request",
+    ),
     path("auctions/<uuid:auction_id>/cancel", views.CancelView.as_view(), name="auction-cancel"),
     path("auctions/<uuid:auction_id>/media", views.MediaUploadView.as_view(), name="auction-media"),
     path(

@@ -1,4 +1,4 @@
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import { api, paramOf, query } from '../../api/http';
 import type { components } from '../../api/schema';
 
@@ -28,6 +28,31 @@ export function useMarkRead() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (ids?: number[]) => api<void>('POST', '/notifications/read', ids ? { ids } : {}),
-    onSuccess: () => void client.invalidateQueries({ queryKey: ['notifications'] }),
+    // Optimistic: items turn read and the badge drops at once; the server state follows.
+    onMutate: async (ids) => {
+      await client.cancelQueries({ queryKey: ['notifications'] });
+      const now = new Date().toISOString();
+      const hit = (n: Notification) => !n.read_at && (!ids || ids.includes(n.id));
+      let changed = 0;
+      client.setQueryData<InfiniteData<Page>>(['notifications'], (data) =>
+        data
+          ? {
+              ...data,
+              pages: data.pages.map((p) => ({
+                ...p,
+                results: p.results.map((n) => {
+                  if (!hit(n)) return n;
+                  changed += 1;
+                  return { ...n, read_at: now };
+                }),
+              })),
+            }
+          : data,
+      );
+      client.setQueryData<components['schemas']['UnreadCount']>(['notifications', 'unread'], (c) =>
+        c ? { ...c, count: ids ? Math.max(0, c.count - changed) : 0 } : c,
+      );
+    },
+    onSettled: () => void client.invalidateQueries({ queryKey: ['notifications'] }),
   });
 }

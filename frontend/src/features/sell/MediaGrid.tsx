@@ -1,9 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { GripVertical, Play, Trash2 } from 'lucide-react';
+import { GripVertical, Play, RotateCcw, Trash2 } from 'lucide-react';
 import { Alert } from '../../components/ui/Field';
+import { Skeleton } from '../../components/ui/Skeleton';
 import type { AuctionDetail } from '../auctions/api';
 import { MediaLightbox, Thumb } from '../media/MediaLightbox';
 import { useDeleteMedia, useReorderMedia } from './api';
+import { previewOf, removeUpload, retryUpload, type PendingUpload } from './uploads';
 
 type Item = AuctionDetail['media'][number];
 
@@ -25,7 +27,10 @@ interface Gesture {
  * moment on a phone, then slide it (BR-12a). The first photo is the cover. A tap opens the
  * viewer; the handle also moves a tile with the arrow keys.
  */
-export const MediaGrid: React.FC<{ auction: AuctionDetail }> = ({ auction }) => {
+export const MediaGrid: React.FC<{ auction: AuctionDetail; pending?: PendingUpload[] }> = ({
+  auction,
+  pending = [],
+}) => {
   const remove = useDeleteMedia(auction.id);
   const reorder = useReorderMedia(auction.id);
   const [viewerAt, setViewerAt] = useState<number | null>(null);
@@ -130,7 +135,7 @@ export const MediaGrid: React.FC<{ auction: AuctionDetail }> = ({ auction }) => 
     onPointerCancel: () => endGesture(false),
   });
 
-  if (auction.media.length === 0) return null;
+  if (auction.media.length === 0 && pending.length === 0) return null;
 
   return (
     <div className="space-y-2">
@@ -165,10 +170,13 @@ export const MediaGrid: React.FC<{ auction: AuctionDetail }> = ({ auction }) => 
             >
               {m.thumb_url ? (
                 <Thumb media={m} />
+              ) : previewOf(m.id) ? (
+                <img src={previewOf(m.id)} alt="" className="h-full w-full object-cover" />
               ) : (
-                <span className="flex h-full items-center justify-center p-1 text-center text-[13px] text-ink">
-                  {m.status === 'processing' ? 'Qayta ishlanmoqda…' : m.kind === 'video' ? 'Video' : 'Rasm'}
-                </span>
+                <Skeleton className="h-full w-full rounded-none" />
+              )}
+              {m.status === 'processing' && (
+                <span aria-hidden="true" className="pointer-events-none absolute inset-0 animate-pulse bg-surface/25" />
               )}
               {m.kind === 'video' && m.thumb_url && (
                 <Play className="absolute inset-0 m-auto h-7 w-7 fill-surface text-surface drop-shadow" aria-hidden="true" />
@@ -204,7 +212,6 @@ export const MediaGrid: React.FC<{ auction: AuctionDetail }> = ({ auction }) => 
             <button
               type="button"
               onClick={() => remove.mutate(m.id)}
-              disabled={remove.isPending}
               aria-label={`${label(m, i)}ni oʻchirish`}
               className="absolute right-0 top-0 flex min-h-touch min-w-touch items-start justify-end p-1"
             >
@@ -214,12 +221,11 @@ export const MediaGrid: React.FC<{ auction: AuctionDetail }> = ({ auction }) => 
             </button>
           </li>
         ))}
+        {pending.map((u) => (
+          <PendingTile key={u.id} upload={u} />
+        ))}
       </ul>
-      {reorder.isPending && (
-        <p role="status" className="text-[13px] text-ink-muted">
-          Tartib saqlanmoqda…
-        </p>
-      )}
+
       <MediaLightbox
         items={viewable}
         alt={auction.title || 'Eʼlon'}
@@ -227,5 +233,50 @@ export const MediaGrid: React.FC<{ auction: AuctionDetail }> = ({ auction }) => 
         onClose={() => setViewerAt(null)}
       />
     </div>
+  );
+};
+
+/**
+ * Taken but not on the server yet. Same tile as the others, so nothing jumps when it arrives:
+ * the local picture stays (previewOf hands it to the server's media id) until the thumbnail.
+ */
+const PendingTile: React.FC<{ upload: PendingUpload }> = ({ upload: u }) => {
+  const src = previewOf(u.id);
+  const name = u.kind === 'video' ? 'Video' : 'Rasm';
+  return (
+    <li className="relative aspect-square overflow-hidden rounded-xl border border-line bg-page">
+      {src ? <img src={src} alt="" className="h-full w-full object-cover" /> : <Skeleton className="h-full w-full rounded-none" />}
+      {u.kind === 'video' && (
+        <Play className="absolute inset-0 m-auto h-7 w-7 fill-surface text-surface drop-shadow" aria-hidden="true" />
+      )}
+      {u.state === 'failed' ? (
+        <div className="absolute inset-0 flex flex-col justify-end gap-1 bg-ink/60 p-1">
+          <p className="text-[13px] leading-tight text-surface">{u.error || 'Yuborib boʻlmadi.'}</p>
+          <div className="flex gap-1">
+            <button
+              type="button"
+              onClick={() => void retryUpload(u.id)}
+              aria-label={`${name}ni qayta yuborish`}
+              className="flex min-h-touch flex-1 items-center justify-center rounded-lg bg-surface text-ink"
+            >
+              <RotateCcw className="h-5 w-5" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              onClick={() => void removeUpload(u.id)}
+              aria-label={`${name}ni oʻchirish`}
+              className="flex min-h-touch flex-1 items-center justify-center rounded-lg bg-surface text-danger"
+            >
+              <Trash2 className="h-5 w-5" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+      ) : (
+        <>
+          <span aria-hidden="true" className="pointer-events-none absolute inset-0 animate-pulse bg-surface/25" />
+          <span className="sr-only">{name} fonda yuborilmoqda</span>
+        </>
+      )}
+    </li>
   );
 };

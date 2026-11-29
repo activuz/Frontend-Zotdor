@@ -69,7 +69,8 @@ def test_share_page_hides_non_public_auctions() -> None:
     a = _auction(Status.DRAFT)
     response = Client().get(f"/api/seo/a/{a.id}")
     assert response.status_code == 404
-    assert "Qoramol" not in response.content.decode()
+    # The generic description mentions "Qoramol"; the draft's own title must not leak.
+    assert "Buqa · 3 yosh" not in response.content.decode()
 
 
 def test_api_host_is_not_indexed() -> None:

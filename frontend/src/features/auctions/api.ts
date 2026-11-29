@@ -54,11 +54,11 @@ export function useFeed(filters: FeedFilters, { limit = 20, enabled = true } = {
   });
 }
 
-export function useAuction(id: string | undefined, { poll = true } = {}) {
+export function useAuction(id: string | undefined, { poll = true, enabled = true } = {}) {
   return useQuery({
     queryKey: ['auction', id],
     queryFn: () => api<AuctionDetail>('GET', `/auctions/${id}`),
-    enabled: id !== undefined,
+    enabled: enabled && id !== undefined,
     // F3: 5 s polling while the auction is open; processing video also needs a refresh.
     refetchInterval: (q) => {
       const a = q.state.data;
@@ -93,8 +93,17 @@ export function useWatch(id: string) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (watch: boolean) => api<void>(watch ? 'POST' : 'DELETE', `/auctions/${id}/watch`),
-    onSuccess: () => {
-      void client.invalidateQueries({ queryKey: ['auction', id] });
+    // Optimistic: the button flips at once; on error the server state comes back.
+    onMutate: async (watch) => {
+      await client.cancelQueries({ queryKey: ['auction', id] });
+      const before = client.getQueryData<AuctionDetail>(['auction', id]);
+      if (before) client.setQueryData<AuctionDetail>(['auction', id], { ...before, is_watched: watch });
+      return { before };
+    },
+    onError: (_e, _w, ctx) => {
+      if (ctx?.before) client.setQueryData(['auction', id], ctx.before);
+    },
+    onSettled: () => {
       void client.invalidateQueries({ queryKey: ['me', 'watchlist'] });
       void client.invalidateQueries({ queryKey: ['feed'] });
     },

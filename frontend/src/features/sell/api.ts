@@ -6,18 +6,6 @@ import type { AuctionDetail } from '../auctions/api';
 export type DraftPatch = components['schemas']['PatchedDraftRequest'];
 export type CaptureSession = components['schemas']['CaptureSessionOut'];
 export type Media = components['schemas']['Media'];
-export type SubmitResult = components['schemas']['SubmitResult'];
-
-export function useCreateDraft() {
-  const client = useQueryClient();
-  return useMutation({
-    mutationFn: (data: DraftPatch) => api<AuctionDetail>('POST', '/auctions', data),
-    onSuccess: (a) => {
-      client.setQueryData(['auction', a.id], a);
-      void client.invalidateQueries({ queryKey: ['me', 'auctions'] });
-    },
-  });
-}
 
 /** Every step saves to the server, so the draft survives closing the page (F2). */
 export function useSaveDraft(id: string) {
@@ -36,29 +24,22 @@ export function useDeleteDraft(id: string) {
   });
 }
 
-export function useOpenCaptureSession(auctionId: string) {
-  return useMutation({
-    mutationFn: () => api<CaptureSession>('POST', '/media/capture-sessions', { auction_id: auctionId }),
-  });
-}
-
 export function useDeleteMedia(auctionId: string) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (mediaId: string) => api<void>('DELETE', `/auctions/${auctionId}/media/${mediaId}`),
-    onSuccess: () => void client.invalidateQueries({ queryKey: ['auction', auctionId] }),
-  });
-}
-
-export function useSubmitAuction(id: string) {
-  const client = useQueryClient();
-  return useMutation({
-    mutationFn: () => api<SubmitResult>('POST', `/auctions/${id}/submit`),
-    onSuccess: (r) => {
-      client.setQueryData(['auction', id], r.auction);
-      void client.invalidateQueries({ queryKey: ['wallet'] });
-      void client.invalidateQueries({ queryKey: ['me', 'auctions'] });
+    // Optimistic: the tile goes at once; on error the server list comes back.
+    onMutate: async (mediaId) => {
+      const key = ['auction', auctionId];
+      await client.cancelQueries({ queryKey: key });
+      const before = client.getQueryData<AuctionDetail>(key);
+      if (before) client.setQueryData<AuctionDetail>(key, { ...before, media: before.media.filter((m) => m.id !== mediaId) });
+      return { before };
     },
+    onError: (_e, _id, ctx) => {
+      if (ctx?.before) client.setQueryData(['auction', auctionId], ctx.before);
+    },
+    onSettled: () => void client.invalidateQueries({ queryKey: ['auction', auctionId] }),
   });
 }
 

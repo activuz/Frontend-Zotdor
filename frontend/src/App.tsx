@@ -4,6 +4,8 @@ import { QueryClient } from '@tanstack/react-query';
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
 import { PERSIST_BUSTER, PERSIST_MAX_AGE, persister, shouldPersist } from './api/persist';
 import { NativeNavigation } from './features/notifications/NativeNavigation';
+import { useDraftResume } from './features/sell/draftSync';
+import { resumeUploads } from './features/sell/uploads';
 import { AppLayout } from './components/layout/AppLayout';
 import { ErrorBoundary } from './components/layout/ErrorBoundary';
 import { NotFound } from './components/layout/NotFound';
@@ -37,6 +39,13 @@ const queryClient = new QueryClient({
 
 const auth = (page: React.ReactNode) => <RequireAuth>{page}</RequireAuth>;
 
+/** Sell wizard work left on this device (drafts, "Eʼlon qilish", files) goes on from any page. */
+const BackgroundSync: React.FC = () => {
+  useDraftResume();
+  React.useEffect(() => resumeUploads(), []);
+  return null;
+};
+
 /** Routes from docs/USER_FLOWS.md. */
 export const App: React.FC = () => (
   <PersistQueryClientProvider
@@ -51,6 +60,7 @@ export const App: React.FC = () => (
     <BrowserRouter>
       <RouteSeo />
       <NativeNavigation />
+      <BackgroundSync />
       <AppLayout>
         <ErrorBoundary>
           <Routes>

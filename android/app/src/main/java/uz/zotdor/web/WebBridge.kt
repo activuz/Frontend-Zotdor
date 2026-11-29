@@ -64,9 +64,6 @@ class WebBridge(private val activity: MainActivity, private val web: WebView) {
     fun submitWhenReady(json: String): Boolean =
         trusted() && runCatching { UploadStore.requestSubmit(activity, JSONObject(json)) }.getOrDefault(false)
 
-    @JavascriptInterface
-    fun pendingSubmit(auctionId: String): Boolean = trusted() && UploadStore.hasSubmit(activity, auctionId)
-
     /** Tell the page something changed: `window.addEventListener('zotdor-native', …)`. */
     fun emit(detail: JSONObject) {
         web.post {

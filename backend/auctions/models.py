@@ -74,6 +74,11 @@ class Auction(models.Model):
     bidders_count = models.PositiveIntegerField(default=0)
 
     rejection_reason = models.TextField(blank=True)
+    # "Eʼlon qilish" pressed while files were still on the phone or being processed (D-14):
+    # the worker submits once the expected files have arrived and none is processing.
+    submit_requested_at = models.DateTimeField(null=True, blank=True)
+    submit_expected_photos = models.PositiveSmallIntegerField(default=0)
+    submit_expected_videos = models.PositiveSmallIntegerField(default=0)
     moderation_note = models.TextField(blank=True)
     cancel_reason = models.TextField(blank=True)
     created_at = models.DateTimeField(auto_now_add=True)

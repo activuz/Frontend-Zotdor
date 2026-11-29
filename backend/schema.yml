@@ -1208,13 +1208,13 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/DraftRequest'
+              $ref: '#/components/schemas/DraftCreateRequest'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/DraftRequest'
+              $ref: '#/components/schemas/DraftCreateRequest'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/DraftRequest'
+              $ref: '#/components/schemas/DraftCreateRequest'
       security:
       - cookieAuth: []
       responses:
@@ -1562,6 +1562,59 @@ paths:
               schema:
                 $ref: '#/components/schemas/SubmitResult'
           description: ''
+  /api/v1/auctions/{auction_id}/submit-request:
+    post:
+      operationId: v1_auctions_submit_request_create
+      description: 'Submit later, on the server (D-14): files may still be uploading
+        or processing.'
+      parameters:
+      - in: path
+        name: auction_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SubmitRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/SubmitRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/SubmitRequestRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '202':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuctionDetail'
+          description: ''
+    delete:
+      operationId: v1_auctions_submit_request_destroy
+      description: 'Submit later, on the server (D-14): files may still be uploading
+        or processing.'
+      parameters:
+      - in: path
+        name: auction_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
   /api/v1/auctions/{auction_id}/watch:
     post:
       operationId: v1_auctions_watch_create
@@ -3368,8 +3421,10 @@ components:
       - lng
       - name
       - region
-    DraftRequest:
+    DraftCreateRequest:
       type: object
+      description: A new draft; `id` lets the client go on without waiting for the
+        answer (D-14).
       properties:
         direction_id:
           type: integer
@@ -3429,6 +3484,9 @@ components:
           type: number
           format: double
           nullable: true
+        id:
+          type: string
+          format: uuid
     Health:
       type: object
       properties:
@@ -3841,6 +3899,10 @@ components:
           allOf:
           - $ref: '#/components/schemas/Point'
           nullable: true
+        submit_requested_at:
+          type: string
+          format: date-time
+          nullable: true
       required:
       - can_accept_now
       - can_cancel
@@ -3850,6 +3912,7 @@ components:
       - hold_amount
       - pin
       - rejection_reason
+      - submit_requested_at
     PaginatedAuctionList:
       type: object
       properties:
@@ -5613,6 +5676,21 @@ components:
         * `active` - active
         * `won` - won
         * `lost` - lost
+    SubmitRequestRequest:
+      type: object
+      description: How many files the phone has taken (some may still be uploading).
+      properties:
+        photos:
+          type: integer
+          maximum: 50
+          minimum: 0
+        videos:
+          type: integer
+          maximum: 10
+          minimum: 0
+      required:
+      - photos
+      - videos
     SubmitResult:
       type: object
       properties:

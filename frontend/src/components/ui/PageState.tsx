@@ -1,13 +1,14 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { ReportProblemButton } from '../../features/feedback/ReportProblem';
+import { PageSkeleton } from './Skeleton';
 
-/** Shared loading / empty / error states (AGENTS.md: every request has loading, empty, error, success). */
-export const PageLoading: React.FC<{ label?: string }> = ({ label = 'Yuklanmoqda…' }) => (
-  <div className="py-16 text-center text-[15px] text-ink-muted" role="status" aria-live="polite">
-    {label}
-  </div>
-);
+/**
+ * Shared loading / empty / error states (AGENTS.md: every request has loading, empty, error, success).
+ * Loading is a skeleton, not a text line: the layout does not jump when the content arrives.
+ * Lists and the auction page use their own shapes (Skeleton.tsx).
+ */
+export const PageLoading: React.FC<{ label?: string }> = ({ label = 'Yuklanmoqda' }) => <PageSkeleton label={label} />;
 
 export const PageError: React.FC<{ message: string; onRetry?: () => void }> = ({ message, onRetry }) => (
   <div className="max-w-sm mx-auto px-4 py-12 text-center" role="alert">

@@ -2,7 +2,8 @@ import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { mediaUrl } from '../../api/http';
 import { formatDateTime, formatSom } from '../../lib/format';
-import { EmptyState, PageError, PageLoading } from '../../components/ui/PageState';
+import { EmptyState, PageError } from '../../components/ui/PageState';
+import { ListSkeleton } from '../../components/ui/Skeleton';
 import { useMyAuctions, useMyBids, useWatchlist, type AuctionList, type AuctionStatus } from '../auctions/api';
 import { AuctionGrid } from '../auctions/AuctionCard';
 import { STATUS_LABEL, STATUS_TONE, TIER_TEXT } from '../auctions/labels';
@@ -78,7 +79,7 @@ export const MyAuctionsPage: React.FC = () => {
           );
         })}
       </div>
-      {list.isPending && <PageLoading />}
+      {list.isPending && <ListSkeleton />}
       {list.isError && <PageError message={list.error.message} onRetry={() => void list.refetch()} />}
       {list.isSuccess && items.length === 0 && (
         <EmptyState title="Bu boʻlimda auksion yoʻq" action={{ to: '/sell', label: 'Auksion ochish' }} />
@@ -101,7 +102,7 @@ export const MyBidsPage: React.FC = () => {
   return (
     <div className="max-w-2xl mx-auto">
       <Title>Takliflarim</Title>
-      {list.isPending && <PageLoading />}
+      {list.isPending && <ListSkeleton />}
       {list.isError && <PageError message={list.error.message} onRetry={() => void list.refetch()} />}
       {list.isSuccess && list.data.length === 0 && (
         <EmptyState title="Siz hali taklif bermagansiz" action={{ to: '/', label: 'Auksionlarni koʻrish' }} />
@@ -135,7 +136,7 @@ export const MyDealsPage: React.FC = () => {
   return (
     <div className="max-w-2xl mx-auto">
       <Title>Bitimlarim</Title>
-      {list.isPending && <PageLoading />}
+      {list.isPending && <ListSkeleton />}
       {list.isError && <PageError message={list.error.message} onRetry={() => void list.refetch()} />}
       {list.isSuccess && list.data.length === 0 && <EmptyState title="Hali bitim yoʻq" />}
       {list.isSuccess && list.data.length > 0 && (
@@ -168,7 +169,7 @@ export const SavedPage: React.FC = () => {
   return (
     <div>
       <Title>Saqlanganlar</Title>
-      {list.isPending && <PageLoading />}
+      {list.isPending && <ListSkeleton />}
       {list.isError && <PageError message={list.error.message} onRetry={() => void list.refetch()} />}
       {list.isSuccess && list.data.length === 0 && (
         <EmptyState title="Saqlangan auksion yoʻq" text="Auksion sahifasida “Saqlash” tugmasini bosing." />

@@ -695,6 +695,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auctions/{auction_id}/submit-request": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Submit later, on the server (D-14): files may still be uploading or processing. */
+        post: operations["v1_auctions_submit_request_create"];
+        /** @description Submit later, on the server (D-14): files may still be uploading or processing. */
+        delete: operations["v1_auctions_submit_request_destroy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auctions/{auction_id}/watch": {
         parameters: {
             query?: never;
@@ -1612,7 +1630,8 @@ export interface components {
             /** Format: decimal */
             lng: string;
         };
-        DraftRequest: {
+        /** @description A new draft; `id` lets the client go on without waiting for the answer (D-14). */
+        DraftCreateRequest: {
             direction_id?: number | null;
             animal_type_id?: number | null;
             animal_class_id?: number | null;
@@ -1633,6 +1652,8 @@ export interface components {
             lat?: number | null;
             /** Format: double */
             lng?: number | null;
+            /** Format: uuid */
+            id?: string;
         };
         Health: {
             status: components["schemas"]["HealthStatusEnum"];
@@ -1805,6 +1826,8 @@ export interface components {
             rejection_reason: string;
             checks: components["schemas"]["Check"][];
             pin: components["schemas"]["Point"] | null;
+            /** Format: date-time */
+            submit_requested_at: string | null;
         };
         PaginatedAuctionList: {
             count: number;
@@ -2458,6 +2481,11 @@ export interface components {
          * @enum {string}
          */
         StateEnum: "active" | "won" | "lost";
+        /** @description How many files the phone has taken (some may still be uploading). */
+        SubmitRequestRequest: {
+            photos: number;
+            videos: number;
+        };
         SubmitResult: {
             outcome: components["schemas"]["SubmitResultOutcomeEnum"];
             checks: components["schemas"]["Check"][];
@@ -3658,9 +3686,9 @@ export interface operations {
         };
         requestBody?: {
             content: {
-                "application/json": components["schemas"]["DraftRequest"];
-                "application/x-www-form-urlencoded": components["schemas"]["DraftRequest"];
-                "multipart/form-data": components["schemas"]["DraftRequest"];
+                "application/json": components["schemas"]["DraftCreateRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["DraftCreateRequest"];
+                "multipart/form-data": components["schemas"]["DraftCreateRequest"];
             };
         };
         responses: {
@@ -3977,6 +4005,53 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["SubmitResult"];
                 };
+            };
+        };
+    };
+    v1_auctions_submit_request_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                auction_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SubmitRequestRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["SubmitRequestRequest"];
+                "multipart/form-data": components["schemas"]["SubmitRequestRequest"];
+            };
+        };
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuctionDetail"];
+                };
+            };
+        };
+    };
+    v1_auctions_submit_request_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                auction_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

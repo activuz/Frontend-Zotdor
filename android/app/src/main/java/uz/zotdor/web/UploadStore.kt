@@ -17,8 +17,9 @@ import java.util.concurrent.TimeUnit
 /**
  * Photos and videos of the sell wizard waiting to be sent (frontend/src/features/sell/uploads.ts).
  * Each file lives in filesDir/uploads as <id>.bin with its description in <id>.json, so the
- * queue survives the app being closed; UploadWorker sends it. A seller's "Eʼlon qilish" while
- * files are still here is kept as submit-<auctionId>.json and done by the worker afterwards.
+ * queue survives the app being closed; UploadWorker sends it. A seller's "Eʼlon qilish" is also
+ * kept here as submit-<auctionId>.json, so the worker passes it to the server even if the page
+ * could not (offline, or the app was closed at once).
  */
 object UploadStore {
     const val RECEIVING = "receiving"
@@ -76,7 +77,6 @@ object UploadStore {
             .put("kind", header.getString("kind"))
             .put("fileName", header.optString("fileName").take(100).ifBlank { "file" })
             .put("mime", header.optString("mime").take(100))
-            .put("sessionId", header.optString("sessionId").take(64))
             .put("meta", header.optString("meta").take(4000))
             .put("apiOrigin", header.getString("apiOrigin"))
             .put("origin", header.getString("origin"))
@@ -213,6 +213,8 @@ object UploadStore {
         submitFile(context, auctionId).writeText(
             JSONObject()
                 .put("auctionId", auctionId)
+                .put("photos", request.optInt("photos"))
+                .put("videos", request.optInt("videos"))
                 .put("apiOrigin", request.getString("apiOrigin"))
                 .put("origin", request.getString("origin"))
                 .put("requestedAt", System.currentTimeMillis())
@@ -221,9 +223,6 @@ object UploadStore {
         schedule(context)
         return true
     }
-
-    fun hasSubmit(context: Context, auctionId: String): Boolean =
-        ID.matches(auctionId) && submitFile(context, auctionId).exists()
 
     @Synchronized
     fun submits(context: Context): List<JSONObject> =
@@ -260,6 +259,13 @@ object UploadEvents {
 
     fun changed(auctionId: String) {
         listener?.invoke(JSONObject().put("type", "uploads").put("auctionId", auctionId))
+    }
+
+    /** A file reached the server: the page keeps showing its local picture under the media id. */
+    fun uploaded(auctionId: String, uploadId: String, mediaId: String) {
+        listener?.invoke(
+            JSONObject().put("type", "uploads").put("auctionId", auctionId).put("uploadId", uploadId).put("mediaId", mediaId),
+        )
     }
 
     fun submitted(auctionId: String, outcome: String) {

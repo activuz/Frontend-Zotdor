@@ -1,7 +1,8 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { formatDateTime } from '../../lib/format';
-import { EmptyState, PageError, PageLoading } from '../../components/ui/PageState';
+import { EmptyState, PageError } from '../../components/ui/PageState';
+import { ListSkeleton } from '../../components/ui/Skeleton';
 import { Button } from '../../components/ui/Button';
 import { useMarkRead, useNotifications, type Notification } from './api';
 import { PushToggle } from './PushToggle';
@@ -18,7 +19,7 @@ export const NotificationsPage: React.FC = () => {
       <div className="mb-4 flex items-center justify-between gap-3">
         <h1 className="font-display text-[28px] text-ink">Bildirishnomalar</h1>
         {hasUnread && (
-          <Button variant="ghost" onClick={() => markRead.mutate(undefined)} disabled={markRead.isPending}>
+          <Button variant="ghost" onClick={() => markRead.mutate(undefined)}>
             Hammasini oʻqilgan qilish
           </Button>
         )}
@@ -26,7 +27,7 @@ export const NotificationsPage: React.FC = () => {
       <div className="mb-4">
         <PushToggle />
       </div>
-      {list.isPending && <PageLoading />}
+      {list.isPending && <ListSkeleton rows={6} />}
       {list.isError && <PageError message={list.error.message} onRetry={() => void list.refetch()} />}
       {list.isSuccess && items.length === 0 && <EmptyState title="Hozircha bildirishnoma yoʻq" />}
       {items.length > 0 && (

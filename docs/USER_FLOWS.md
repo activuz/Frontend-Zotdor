@@ -55,11 +55,13 @@ Foydalanuvchi nuqtasi ikki yo‘l bilan kiritiladi: "Joylashuvimni aniqlash" (br
 
 Qoralama avtomatik saqlanadi. Foydalanuvchi chiqib ketsa, keyin davom ettira oladi.
 
-**Kutmasdan ishlash (2026-11-28, D-14).**
-- **Bosqichlar:** "Saqlash va davom etish" qiymatlarni avval telefonda saqlaydi va darhol keyingi bosqichga o‘tadi. Server fonda saqlaydi, yuqorida kichik "Saqlanmoqda…" yozuvi turadi. Server rad etsa (masalan, noto‘g‘ri narx), qiymatlar telefonda qoladi va "Maʼlumotlar saqlanmadi: … Tuzatish" xabari chiqadi.
-- **Media:** rasm yoki video olinishi bilan telefonda saqlanadi va fonda yuboriladi, kamera tugmalari kutmaydi. Yuborilayotgan fayllar xira ko‘rinishda aylanayotgan belgi bilan alohida ko‘rsatiladi. Yuborib bo‘lmagan fayl ustida server xabari va "Qayta yuborish" / "O‘chirish" tugmalari bo‘ladi. Hisoblagich yuborilayotgan fayllarni ham sanaydi.
-- **Yuborish:** fayllar hali yuborilayotgan yoki video qayta ishlanayotgan bo‘lsa ham "Eʼlon qilish" bosiladi. Android ilovada ish ilovaga topshiriladi: fayllar yuklangach va video tayyor bo‘lgach, ilova auksionni o‘zi yuboradi va natijani bildirishnoma bilan aytadi. Ilova yopilsa ham ish davom etadi. Brauzerda sahifa o‘zi kutib turadi ("Sahifani yopmang"). Brauzer yopilsa, fayllar IndexedDB'da qoladi va sotish ustasi qayta ochilganda yuborilishi davom etadi.
-- **Kamera seansi:** fayl olinganda seans (20 daqiqa) yangilanadi. Fayl serverga seans tugaguncha yetib bormasa (masalan, uzoq vaqt internet bo‘lmasa), server "Kamera seansi tugadi" deb rad etadi va uni qaytadan olish kerak bo‘ladi (BR-14, `MediaFreshness`).
+**Foydalanuvchi hech narsani kutmaydi (2026-11-29, D-14).**
+- **Boshlash:** "Yangi auksion boshlash" usta darhol ochiladi. Qoralama `id` si telefonda tanlanadi va serverda fonda yaratiladi.
+- **Bosqichlar:** "Saqlash va davom etish" qiymatlarni telefonda saqlaydi va darhol keyingi bosqichga o‘tadi. Server fonda oladi, ekranda hech qanday "Saqlanmoqda…" yozuvi yo‘q. Server rad etsa, qiymatlar telefonda qoladi va "Maʼlumotlar saqlanmadi: … Tuzatish" chiqadi.
+- **Kamera:** tarmoqni kutmasdan darhol ochiladi. Kamera seansini fayl yuboriladigan paytda yuklovchi o‘zi ochadi (BR-14 tekshiruvi serverda o‘zgarmagan). Olingan rasm yoki video telefonda saqlanadi va fonda yuboriladi. Yuborilayotgan fayl boshqalari bilan bir xil katakda, o‘z rasmi ustida yumshoq miltillash bilan turadi. Serverga yetgach ham lokal rasm server eskizi tayyor bo‘lguncha ko‘rinib turadi, shu sababli ekran sakramaydi. Yuborib bo‘lmagan faylda server xabari va "Qayta yuborish" / "O‘chirish" tugmalari bo‘ladi.
+- **Eʼlon qilish:** tugma bosilishi bilan "Eʼlon qayta ishlanmoqda. Yuborilishi bilan sizga xabar beramiz" sahifasi chiqadi ("Auksionlarim", "Bosh sahifa", "Bekor qilish va tahrirlash"). Qolganini server bajaradi: fayllar yetib kelishini va video qayta ishlanishini kutadi, tekshiruvlarni o‘tkazadi va natijani bildirishnoma bilan yuboradi (`POST /auctions/{id}/submit-request`). Rad etilsa, usta ochilganda nima tuzatilishi kerakligi va har biri uchun "Tuzatish" tugmasi ko‘rinadi.
+- **Ilova yoki sahifa yopilsa:** Android ilovada fayllar va "Eʼlon qilish" so‘rovi ilova yopilsa ham yuboriladi (WorkManager). Brauzerda ular IndexedDB va localStorage'da qoladi va sayt keyingi safar istalgan sahifada ochilganda yuborish davom etadi.
+- **Yuklanish holati:** ro‘yxatlar, lenta va auksion sahifasi kelayotgan kontent shaklidagi skelet bilan ko‘rsatiladi, "Yuklanmoqda…" yozuvi bilan emas.
 
 ## F3. Taklif berish
 

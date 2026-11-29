@@ -5,7 +5,8 @@ import { useMe } from '../auth/api';
 import { useTaxonomy } from '../reference/api';
 import { useFeed, type FeedFilters } from './api';
 import { AuctionGrid } from './AuctionCard';
-import { PageError, PageLoading } from '../../components/ui/PageState';
+import { PageError } from '../../components/ui/PageState';
+import { CardGridSkeleton } from '../../components/ui/Skeleton';
 import { query } from '../../api/http';
 import { LocationPrompt } from '../location/LocationPrompt';
 import { useDeviceLocation } from '../location/useDeviceLocation';
@@ -79,7 +80,7 @@ const Section: React.FC<{ title: string; filters: FeedFilters; empty: string }> 
           </Link>
         )}
       </div>
-      {feed.isPending && <PageLoading />}
+      {feed.isPending && <CardGridSkeleton count={4} />}
       {feed.isError && <PageError message={feed.error.message} onRetry={() => void feed.refetch()} />}
       {feed.isSuccess && items.length === 0 && <p className="text-[15px] text-ink-muted">{empty}</p>}
       {feed.isSuccess && items.length > 0 && <AuctionGrid items={items} />}

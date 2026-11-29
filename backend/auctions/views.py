@@ -24,11 +24,13 @@ from auctions.serializers import (
     AuctionDetailSerializer,
     AuctionListSerializer,
     DecisionSerializer,
+    DraftCreateSerializer,
     DraftSerializer,
     MediaOrderSerializer,
     MediaSerializer,
     MyBidRowSerializer,
     PublicBidSerializer,
+    SubmitRequestSerializer,
     SubmitResultSerializer,
 )
 from core.errors import DomainError
@@ -200,11 +202,12 @@ class AuctionListView(APIView):
             AuctionListSerializer(page, many=True, context={"request": request}).data
         )
 
-    @extend_schema(request=DraftSerializer, responses={201: AuctionDetailSerializer})
+    @extend_schema(request=DraftCreateSerializer, responses={201: AuctionDetailSerializer})
     def post(self, request: Request) -> Response:
-        payload = DraftSerializer(data=request.data)
+        payload = DraftCreateSerializer(data=request.data)
         payload.is_valid(raise_exception=True)
-        auction = services.create_draft(me(request), dict(payload.validated_data))
+        data = dict(payload.validated_data)
+        auction = services.create_draft(me(request), data, auction_id=data.pop("id", None))
         return Response(_detail(request, auction.id), status=status.HTTP_201_CREATED)
 
 
@@ -257,6 +260,26 @@ class SubmitView(APIView):
                 "auction": _detail(request, auction_id),
             }
         )
+
+
+class SubmitRequestView(APIView):
+    """Submit later, on the server (D-14): files may still be uploading or processing."""
+
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(request=SubmitRequestSerializer, responses={202: AuctionDetailSerializer})
+    def post(self, request: Request, auction_id: uuid.UUID) -> Response:
+        payload = SubmitRequestSerializer(data=request.data)
+        payload.is_valid(raise_exception=True)
+        services.request_submit(
+            auction_id, me(request), payload.validated_data["photos"], payload.validated_data["videos"]
+        )
+        return Response(_detail(request, auction_id), status=status.HTTP_202_ACCEPTED)
+
+    @extend_schema(request=None, responses=AuctionDetailSerializer)
+    def delete(self, request: Request, auction_id: uuid.UUID) -> Response:
+        services.cancel_submit_request(auction_id, me(request))
+        return Response(_detail(request, auction_id))
 
 
 class CancelView(APIView):

@@ -10,7 +10,6 @@ import androidx.work.CoroutineWorker
 import androidx.work.ForegroundInfo
 import androidx.work.WorkerParameters
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.IOException
@@ -19,19 +18,25 @@ import java.net.URL
 import java.util.UUID
 
 /**
- * Sends the sell wizard's files in the background (UploadStore), keeps going after the app is
- * closed, then does a requested "Eʼlon qilish" once every file is on the server and processed.
+ * Sends the sell wizard's files in the background (UploadStore) and keeps going after the app is
+ * closed (docs/ARCHITECTURE.md D-14). It opens the capture session itself right before sending,
+ * so the camera never waited for one. A requested "Eʼlon qilish" is passed on to the server
+ * (POST /submit-request), which submits once every file has arrived and been processed.
+ *
  * Requests carry the WebView's cookies and the site's CSRF token, exactly like the page would.
- * Network or server trouble: Result.retry() (WorkManager backs off). A 4xx answer is final:
- * the file is marked failed with the server's Uzbek message and the page offers retry or delete.
+ * Network or server trouble: Result.retry() (WorkManager backs off). A 4xx answer is final: the
+ * file is marked failed with the server's Uzbek message and the page offers retry or delete.
  */
 class UploadWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
 
     private sealed interface Outcome {
         data class Ok(val body: JSONObject) : Outcome
-        data class Final(val message: String) : Outcome
+        data class Final(val code: String, val message: String, val status: Int) : Outcome
         data object Retry : Outcome
     }
+
+    /** Capture session per auction for this run (the server keeps them 20 minutes). */
+    private val sessions = mutableMapOf<String, String>()
 
     override suspend fun getForegroundInfo(): ForegroundInfo = foreground(0)
 
@@ -44,12 +49,21 @@ class UploadWorker(context: Context, params: WorkerParameters) : CoroutineWorker
             // Not allowed from the background on newer Android: run as normal work instead.
         }
 
+        // "Eʼlon qilish" first: it is tiny, and the server then waits for the files by itself.
+        var again = false
+        for (request in UploadStore.submits(context)) {
+            if (!sendSubmitRequest(request)) again = true
+        }
+
         while (true) {
             val item = UploadStore.next(context) ?: break
             UploadStore.setState(context, item.id, UploadStore.UPLOADING)
             UploadEvents.changed(item.auctionId)
             when (val outcome = upload(item)) {
-                is Outcome.Ok -> UploadStore.remove(context, item.id)
+                is Outcome.Ok -> {
+                    UploadStore.remove(context, item.id)
+                    UploadEvents.uploaded(item.auctionId, item.id, outcome.body.optString("id"))
+                }
                 is Outcome.Final -> {
                     UploadStore.setState(context, item.id, UploadStore.FAILED, outcome.message)
                     UploadEvents.changed(item.auctionId)
@@ -61,25 +75,57 @@ class UploadWorker(context: Context, params: WorkerParameters) : CoroutineWorker
                 }
             }
         }
-
-        var again = false
-        for (request in UploadStore.submits(context)) {
-            if (!submitIfReady(request)) again = true
-        }
         if (again) Result.retry() else Result.success()
     }
 
     // --- files ------------------------------------------------------------------------------------
 
     private fun upload(item: UploadStore.Item): Outcome {
+        val first = uploadOnce(item)
+        // A session can run out between files: open a new one and try once more.
+        if (first is Outcome.Final && first.code == "capture_session_expired") {
+            sessions.remove(item.auctionId)
+            return uploadOnce(item)
+        }
+        // The draft is created by the page in the background; until then the server says 404.
+        if (first is Outcome.Final && first.status == 404 && !tooOld(item.json.optLong("createdAt"))) {
+            return Outcome.Retry
+        }
+        return first
+    }
+
+    private fun tooOld(since: Long) = System.currentTimeMillis() - since > 3L * 24 * 60 * 60_000
+
+    private fun session(item: UploadStore.Item): Outcome {
+        sessions[item.auctionId]?.let { return Outcome.Ok(JSONObject().put("id", it)) }
+        val json = item.json
+        val body = JSONObject().put("auction_id", item.auctionId).toString().toByteArray()
+        val result = request(
+            "POST",
+            "${json.getString("apiOrigin")}/api/v1/media/capture-sessions",
+            json.getString("origin"),
+            "application/json",
+        ) { conn ->
+            conn.setFixedLengthStreamingMode(body.size)
+            conn.outputStream.use { it.write(body) }
+        }
+        if (result is Outcome.Ok) sessions[item.auctionId] = result.body.optString("id")
+        return result
+    }
+
+    private fun uploadOnce(item: UploadStore.Item): Outcome {
         val json = item.json
         val file = UploadStore.data(applicationContext, item.id)
-        if (!file.exists()) return Outcome.Final("Fayl telefonda topilmadi. Qaytadan oling.")
+        if (!file.exists()) return Outcome.Final("missing", "Fayl telefonda topilmadi. Qaytadan oling.", 0)
+        val sessionId = when (val s = session(item)) {
+            is Outcome.Ok -> s.body.optString("id")
+            else -> return s
+        }
         val boundary = "zotdor-" + UUID.randomUUID()
         fun field(name: String, value: String) =
             "--$boundary\r\nContent-Disposition: form-data; name=\"$name\"\r\n\r\n$value\r\n".toByteArray()
         val head = field("kind", json.getString("kind")) +
-            field("capture_session_id", json.optString("sessionId")) +
+            field("capture_session_id", sessionId) +
             field("client_meta", json.optString("meta").ifBlank { "{}" }) +
             (
                 "--$boundary\r\nContent-Disposition: form-data; name=\"file\"; filename=\"${json.optString("fileName")}\"\r\n" +
@@ -97,69 +143,42 @@ class UploadWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         }
     }
 
-    // --- submit -----------------------------------------------------------------------------------
+    // --- "Eʼlon qilish" -----------------------------------------------------------------------------
 
-    /** True when this request is finished (done or given up); false = try again later. */
-    private suspend fun submitIfReady(request: JSONObject): Boolean {
+    /** True when finished (sent or given up); false = try again later. */
+    private fun sendSubmitRequest(submit: JSONObject): Boolean {
         val context = applicationContext
-        val auctionId = request.getString("auctionId")
-        val api = request.getString("apiOrigin")
-        val origin = request.getString("origin")
-        val mine = UploadStore.all(context).filter { it.auctionId == auctionId }
-        if (mine.any { it.state == UploadStore.FAILED }) {
-            UploadStore.dropSubmit(context, auctionId)
-            notify(auctionId, "Eʼlon yuborilmadi", "Baʼzi fayllarni yuborib boʻlmadi. Ilovani ochib, ularni qayta yuboring.", "/sell/$auctionId?step=media")
-            return true
+        val auctionId = submit.getString("auctionId")
+        val body = JSONObject()
+            .put("photos", submit.optInt("photos"))
+            .put("videos", submit.optInt("videos"))
+            .toString()
+            .toByteArray()
+        val url = "${submit.getString("apiOrigin")}/api/v1/auctions/$auctionId/submit-request"
+        val result = request("POST", url, submit.getString("origin"), "application/json") { conn ->
+            conn.setFixedLengthStreamingMode(body.size)
+            conn.outputStream.use { it.write(body) }
         }
-        if (mine.isNotEmpty()) return false
-
-        // Videos are processed on the server; submitting before that would fail "media_count".
-        repeat(36) {
-            when (val state = request("GET", "$api/api/v1/auctions/$auctionId", origin, null, null)) {
-                is Outcome.Ok -> {
-                    val auction = state.body
-                    val status = auction.optString("status")
-                    if (status != "draft" && status != "rejected") {
-                        UploadStore.dropSubmit(context, auctionId) // already submitted elsewhere
-                        return true
-                    }
-                    val media = auction.optJSONArray("media")
-                    val processing = (0 until (media?.length() ?: 0)).any {
-                        media!!.getJSONObject(it).optString("status") == "processing"
-                    }
-                    if (!processing) return submit(auctionId, api, origin)
-                }
-                is Outcome.Final -> {
-                    UploadStore.dropSubmit(context, auctionId)
-                    notify(auctionId, "Eʼlon yuborilmadi", state.message, "/sell/$auctionId?step=review")
-                    return true
-                }
-                Outcome.Retry -> return false
-            }
-            delay(5_000)
-        }
-        return false
-    }
-
-    private fun submit(auctionId: String, api: String, origin: String): Boolean {
-        val context = applicationContext
-        return when (val result = request("POST", "$api/api/v1/auctions/$auctionId/submit", origin, null, null)) {
+        return when (result) {
             is Outcome.Ok -> {
                 UploadStore.dropSubmit(context, auctionId)
-                val outcome = result.body.optString("outcome")
-                val reason = result.body.optJSONObject("auction")?.optJSONObject("owner")?.optString("rejection_reason").orEmpty()
-                when (outcome) {
-                    "published" -> notify(auctionId, "Auksion eʼlon qilindi", "Fayllar yuklandi va eʼloningiz chiqdi.", "/a/$auctionId")
-                    "pending_review" -> notify(auctionId, "Auksion tekshiruvga yuborildi", "Moderator koʻrib chiqqach eʼlon qilinadi.", "/a/$auctionId")
-                    else -> notify(auctionId, "Eʼlonda tuzatish kerak", reason.ifBlank { "Tekshiruvdan oʻtmadi. Ilovani ochib koʻring." }, "/sell/$auctionId?step=review")
-                }
-                UploadEvents.submitted(auctionId, outcome)
+                UploadEvents.submitted(auctionId, "queued")
                 true
             }
             is Outcome.Final -> {
+                // Draft not created yet (404): the page creates it in the background; wait for it.
+                if (result.status == 404 && !tooOld(submit.optLong("requestedAt"))) return false
                 UploadStore.dropSubmit(context, auctionId)
-                notify(auctionId, "Eʼlon yuborilmadi", result.message, "/sell/$auctionId?step=review")
-                UploadEvents.submitted(auctionId, "error")
+                Notifier.show(
+                    context,
+                    mapOf(
+                        "title" to "Eʼlon yuborilmadi",
+                        "body" to result.message,
+                        "url" to "/sell/$auctionId?step=review",
+                        "tag" to "submit-$auctionId",
+                        "channel" to "auctions",
+                    ),
+                )
                 true
             }
             Outcome.Retry -> false
@@ -178,7 +197,7 @@ class UploadWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         val conn = try {
             URL(url).openConnection() as HttpURLConnection
         } catch (_: Exception) {
-            return Outcome.Final("Notoʻgʻri manzil.")
+            return Outcome.Final("bad_url", "Notoʻgʻri manzil.", 0)
         }
         return try {
             conn.requestMethod = method
@@ -197,19 +216,19 @@ class UploadWorker(context: Context, params: WorkerParameters) : CoroutineWorker
             if (body != null) {
                 conn.doOutput = true
                 body(conn)
-            } else if (method == "POST") {
-                conn.doOutput = true
-                conn.setFixedLengthStreamingMode(0)
-                conn.outputStream.close()
             }
             val code = conn.responseCode
             val text = (if (code < 400) conn.inputStream else conn.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
             when {
                 code in 200..299 -> Outcome.Ok(if (text.isBlank()) JSONObject() else JSONObject(text))
                 code == 408 || code == 429 || code >= 500 -> Outcome.Retry
-                code == 401 || code == 403 && text.contains("CSRF", ignoreCase = true) ->
-                    Outcome.Final("Hisobga qayta kiring va faylni qayta yuboring.")
-                else -> Outcome.Final(message(text))
+                code == 401 || (code == 403 && text.contains("CSRF", ignoreCase = true)) ->
+                    Outcome.Final("auth", "Hisobga qayta kiring va faylni qayta yuboring.", code)
+                else -> {
+                    val error = errorOf(text)
+                    val message = error.optString("message").ifBlank { "Server faylni qabul qilmadi." }
+                    Outcome.Final(error.optString("code"), message, code)
+                }
             }
         } catch (_: IOException) {
             Outcome.Retry
@@ -220,22 +239,22 @@ class UploadWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         }
     }
 
-    private fun message(text: String): String =
+    private fun errorOf(text: String): JSONObject =
         try {
-            JSONObject(text).optJSONObject("error")?.optString("message").orEmpty()
+            JSONObject(text).optJSONObject("error") ?: JSONObject()
         } catch (_: Exception) {
-            ""
-        }.ifBlank { "Server faylni qabul qilmadi." }
+            JSONObject()
+        }
 
-    // --- notifications ----------------------------------------------------------------------------
+    // --- notification -----------------------------------------------------------------------------
 
     private fun foreground(count: Int): ForegroundInfo {
         val context = applicationContext
         val notification = NotificationCompat.Builder(context, Notifier.UPLOADS_CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
             .setColor(ContextCompat.getColor(context, R.color.brand))
-            .setContentTitle("Fayllar yuborilmoqda")
-            .setContentText(if (count > 0) "$count ta fayl qoldi" else "Eʼlon tayyorlanmoqda")
+            .setContentTitle("Eʼlon fayllari yuborilmoqda")
+            .setContentText(if (count > 0) "$count ta fayl qoldi" else "Bir necha soniya")
             .setOngoing(true)
             .setSilent(true)
             .setProgress(0, 0, true)
@@ -245,13 +264,6 @@ class UploadWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         } else {
             ForegroundInfo(FOREGROUND_ID, notification)
         }
-    }
-
-    private fun notify(auctionId: String, title: String, body: String, url: String) {
-        Notifier.show(
-            applicationContext,
-            mapOf("title" to title, "body" to body, "url" to url, "tag" to "submit-$auctionId", "channel" to "auctions"),
-        )
     }
 
     private companion object {

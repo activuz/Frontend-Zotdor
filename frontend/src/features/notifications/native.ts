@@ -25,7 +25,6 @@ interface ZotdorAndroidBridge {
   uploadRetry?(id: string, csrf: string): void;
   uploadRemove?(id: string): void;
   submitWhenReady?(json: string): boolean;
-  pendingSubmit?(auctionId: string): boolean;
 }
 
 declare global {
@@ -37,7 +36,7 @@ declare global {
 export type NativeEvent =
   | { type: 'push-token'; token: string }
   | { type: 'notification-permission'; value: 'granted' | 'denied' | 'default' }
-  | { type: 'uploads'; auctionId: string }
+  | { type: 'uploads'; auctionId: string; uploadId?: string; mediaId?: string }
   | { type: 'submit-done'; auctionId: string; outcome: string };
 
 /** The app also marks its user agent, so this works before the bridge object is attached. */
