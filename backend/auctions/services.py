@@ -475,14 +475,44 @@ logger = logging.getLogger(__name__)
 
 SUBMIT_REQUEST_TTL = timedelta(hours=24)
 MEDIA_PROCESSING_TIMEOUT = timedelta(minutes=30)
-_REQUEST_FIELDS = ["submit_requested_at", "submit_expected_photos", "submit_expected_videos", "updated_at"]
+_REQUEST_FIELDS = [
+    "submit_requested_at",
+    "submit_expected_photos",
+    "submit_expected_videos",
+    "submit_order",
+    "updated_at",
+]
 
 
 def _clear_request(a: Auction) -> None:
     a.submit_requested_at = None
     a.submit_expected_photos = 0
     a.submit_expected_videos = 0
+    a.submit_order = []
     a.save(update_fields=_REQUEST_FIELDS)
+
+
+def _apply_requested_order(a: Auction, order: list[str]) -> None:
+    """Gallery order chosen on the phone (BR-12a), possibly before the files arrived: an entry is a
+    media id or the phone's own id of a file (client_meta.client_id). Named files go first in
+    that order, the rest keep their relative order after them."""
+    items = list(a.media.order_by("position", "id"))
+    by_key: dict[str, AuctionMedia] = {}
+    for m in items:
+        by_key[str(m.id)] = m
+        client_id = str((m.client_meta or {}).get("client_id", ""))
+        if client_id:
+            by_key.setdefault(client_id, m)
+    ranked: list[AuctionMedia] = []
+    for key in order:
+        found = by_key.get(str(key))
+        if found is not None and found not in ranked:
+            ranked.append(found)
+    ranked += [m for m in items if m not in ranked]
+    for position, m in enumerate(ranked, start=1):
+        if m.position != position:
+            m.position = position
+            m.save(update_fields=["position"])
 
 
 def _defer_submit_check(auction_id: uuid.UUID) -> None:
@@ -492,9 +522,12 @@ def _defer_submit_check(auction_id: uuid.UUID) -> None:
 
 
 @transaction.atomic
-def request_submit(auction_id: uuid.UUID, user: User, photos: int, videos: int) -> Auction:
+def request_submit(
+    auction_id: uuid.UUID, user: User, photos: int, videos: int, order: list[str] | None = None
+) -> Auction:
     """The seller pressed "Eʼlon qilish". `photos`/`videos`: how many files the phone has taken,
-    some of them maybe not uploaded yet. The worker submits once they are all here and ready."""
+    some of them maybe not uploaded yet. `order`: the gallery order chosen on the phone (media ids
+    or the phone's ids of files). The worker applies it and submits once all is here and ready."""
     _require_active_user(user)
     a = _lock(auction_id)
     _own(a, user)
@@ -503,6 +536,7 @@ def request_submit(auction_id: uuid.UUID, user: User, photos: int, videos: int) 
     a.submit_requested_at = timezone.now()
     a.submit_expected_photos = max(0, min(photos, 50))
     a.submit_expected_videos = max(0, min(videos, 10))
+    a.submit_order = [str(x)[:64] for x in (order or [])][:60]
     a.save(update_fields=_REQUEST_FIELDS)
     transaction.on_commit(lambda: _defer_submit_check(a.id))
     return a
@@ -551,6 +585,8 @@ def try_requested_submit(auction_id: uuid.UUID) -> str:
                 f"/sell/{a.id}?step=media",
             )
             return "expired"
+        if a.submit_order:
+            _apply_requested_order(a, a.submit_order)
         _clear_request(a)
         seller = a.seller
     try:

@@ -103,6 +103,7 @@ Boshlang‘ich qiymatlar fixture sifatida beriladi. **Mahsulot egasi tasdiqlamag
 | rejection_reason, moderation_note, cancel_reason | text NULL | |
 | submit_requested_at | timestamptz NULL | "Eʼlon qilish" bosilgan, worker fayllarni kutmoqda (D-14) |
 | submit_expected_photos, submit_expected_videos | smallint, default 0 | Telefonda olingan fayllar soni: shuncha yetib kelganda yuboriladi |
+| submit_order | jsonb, default `[]` | Telefonda tanlangan galereya tartibi: media id yoki telefondagi fayl id si (`auction_media.client_meta.client_id`). Yuborishdan oldin `position` ga qo‘llanadi |
 | created_at, updated_at | timestamptz | |
 
 Indekslar: `(status, ends_at)`, `(status, starts_at)`, `(district_id) WHERE status IN ('scheduled','live')`, `(animal_type_id, status)`, `(seller_id, status)`.

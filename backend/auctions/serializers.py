@@ -280,6 +280,11 @@ class SubmitRequestSerializer(serializers.Serializer[Any]):
 
     photos = serializers.IntegerField(min_value=0, max_value=50)
     videos = serializers.IntegerField(min_value=0, max_value=10)
+    # Gallery order chosen on the phone: media ids or the phone's ids of files not yet uploaded
+    # (sent with each upload as client_meta.client_id).
+    order = serializers.ListField(
+        child=serializers.CharField(max_length=64), max_length=60, required=False, default=list
+    )
 
 
 class DraftSerializer(serializers.Serializer[Any]):

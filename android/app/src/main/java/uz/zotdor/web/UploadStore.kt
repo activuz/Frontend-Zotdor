@@ -216,6 +216,8 @@ object UploadStore {
                 .put("auctionId", auctionId)
                 .put("photos", request.optInt("photos"))
                 .put("videos", request.optInt("videos"))
+                // Gallery order chosen on the phone (media ids or upload ids = client_id).
+                .put("order", request.optJSONArray("order") ?: JSONArray())
                 .put("apiOrigin", request.getString("apiOrigin"))
                 .put("origin", request.getString("origin"))
                 .put("requestedAt", System.currentTimeMillis())

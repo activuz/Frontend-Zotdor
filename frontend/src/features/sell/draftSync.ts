@@ -21,7 +21,8 @@ export type DraftStep = 'details' | 'time' | 'review';
 interface Pending {
   create: DraftPatch | null;
   patch: DraftPatch;
-  submit: { photos: number; videos: number } | null;
+  /** order: the gallery order chosen on the phone (media ids or upload ids = client_id). */
+  submit: { photos: number; videos: number; order?: string[] } | null;
   step: DraftStep;
   error: string;
   version: number;
@@ -184,7 +185,13 @@ export function saveDraftLater(
 }
 
 /** "Eʼlon qilish": queued like everything else; the server submits when the files are in. */
-export function submitLater(queryClient: QueryClient, id: string, photos: number, videos: number) {
+export function submitLater(
+  queryClient: QueryClient,
+  id: string,
+  photos: number,
+  videos: number,
+  order?: string[],
+) {
   client = queryClient;
   const before = read(id);
   queryClient.setQueryData<AuctionDetail>(['auction', id], (a) =>
@@ -193,7 +200,7 @@ export function submitLater(queryClient: QueryClient, id: string, photos: number
   write(id, {
     create: before?.create ?? null,
     patch: before?.patch ?? {},
-    submit: { photos, videos },
+    submit: order?.length ? { photos, videos, order } : { photos, videos },
     step: before?.step ?? 'review',
     error: '',
     version: (before?.version ?? 0) + 1,

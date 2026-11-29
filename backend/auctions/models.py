@@ -79,6 +79,8 @@ class Auction(models.Model):
     submit_requested_at = models.DateTimeField(null=True, blank=True)
     submit_expected_photos = models.PositiveSmallIntegerField(default=0)
     submit_expected_videos = models.PositiveSmallIntegerField(default=0)
+    # Gallery order chosen on the phone: media ids or the phone's ids (client_meta.client_id).
+    submit_order = models.JSONField(default=list, blank=True)
     moderation_note = models.TextField(blank=True)
     cancel_reason = models.TextField(blank=True)
     created_at = models.DateTimeField(auto_now_add=True)

@@ -113,6 +113,7 @@ const LiveCamera: React.FC<{
   const [camError, setCamError] = useState<CamError>(null);
   const [recording, setRecording] = useState(0); // seconds recorded, 0 = idle
   const [notice, setNotice] = useState<string | null>(null);
+  const [flash, setFlash] = useState(false);
 
   const photosFull = photoCount >= config.photos_max;
   const videosFull = videoCount >= config.videos_max;
@@ -182,6 +183,11 @@ const LiveCamera: React.FC<{
     canvas.width = video.videoWidth;
     canvas.height = video.videoHeight;
     canvas.getContext('2d')?.drawImage(video, 0, 0);
+    // Feedback at the very moment of the shot, like a phone camera: a short flash and buzz.
+    // The tile itself follows a moment later (JPEG encoding), without waiting for storage.
+    setFlash(true);
+    window.setTimeout(() => setFlash(false), 120);
+    navigator.vibrate?.(15);
     canvas.toBlob(
       (blob) => blob && void send(blob, 'photo', { source: 'camera', width: canvas.width, height: canvas.height }),
       'image/jpeg',
@@ -271,7 +277,13 @@ const LiveCamera: React.FC<{
 
       <div className="relative aspect-[4/3] overflow-hidden rounded-2xl bg-ink">
         {active ? (
-          <video ref={videoRef} playsInline muted className="h-full w-full object-cover" />
+          <>
+            <video ref={videoRef} playsInline muted className="h-full w-full object-cover" />
+            <span
+              aria-hidden="true"
+              className={`pointer-events-none absolute inset-0 bg-surface transition-opacity duration-200 ${flash ? 'opacity-70' : 'opacity-0'}`}
+            />
+          </>
         ) : (
           <div className="flex h-full items-center justify-center">
             <Button variant="secondary" onClick={() => void start()}>

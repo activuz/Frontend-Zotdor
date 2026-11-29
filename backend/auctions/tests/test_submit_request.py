@@ -116,6 +116,22 @@ def test_tick_submits_requested_auctions(seller: User) -> None:
     assert Auction.objects.get(id=a.id).status == Status.LIVE
 
 
+def test_order_chosen_on_the_phone_is_applied_before_submit(seller: User) -> None:
+    """The gallery order may name files by their phone id (client_id) before they arrived."""
+    a = draft_with_media(seller, photos=4)
+    photos = list(a.media.filter(kind="photo").order_by("position"))
+    video = a.media.get(kind="video")
+    # The last photo arrived from the phone as "phone-4": the seller made it the cover.
+    photos[3].client_meta = {"client_id": "phone-4"}
+    photos[3].save()
+    order = ["phone-4", str(video.id), str(photos[0].id)]
+    services.request_submit(a.id, seller, photos=4, videos=1, order=order)
+    assert services.try_requested_submit(a.id) == "submitted"
+    ranked = list(a.media.order_by("position").values_list("id", flat=True))
+    assert ranked[:3] == [photos[3].id, video.id, photos[0].id]
+    assert set(ranked[3:]) == {photos[1].id, photos[2].id}
+
+
 def test_tick_survives_a_broken_requested_submit(seller: User) -> None:
     """One auction failing must not stop the others, nor the start/end of live auctions."""
     broken = draft_with_media(seller, seed=2)

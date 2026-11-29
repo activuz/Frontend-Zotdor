@@ -2486,6 +2486,7 @@ export interface components {
         SubmitRequestRequest: {
             photos: number;
             videos: number;
+            order?: string[];
         };
         SubmitResult: {
             outcome: components["schemas"]["SubmitResultOutcomeEnum"];

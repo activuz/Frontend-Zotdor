@@ -5691,6 +5691,13 @@ components:
           type: integer
           maximum: 10
           minimum: 0
+        order:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 64
+          maxItems: 60
       required:
       - photos
       - videos

@@ -28,7 +28,14 @@ import {
   submitLater,
   useDraftSync,
 } from './draftSync';
-import { inAppUploads, localFileOf, submitInBackground, useUploads, type PendingUpload } from './uploads';
+import {
+  chosenOrder,
+  inAppUploads,
+  localFileOf,
+  submitInBackground,
+  useUploads,
+  type PendingUpload,
+} from './uploads';
 
 /** A value the server has not accepted yet (undefined = not in the pending patch). */
 function pick<T>(pending: T | null | undefined, server: T | null | undefined): T | null {
@@ -736,9 +743,11 @@ const ReviewStep: React.FC<{
   ].filter(Boolean);
 
   const publish = () => {
-    submitLater(queryClient, a.id, photos, videos);
+    // The order chosen while files were still uploading goes along; the server applies it.
+    const order = chosenOrder(a.id);
+    submitLater(queryClient, a.id, photos, videos, order);
     // The app also keeps it, so it is sent even if the app is closed before the page can.
-    if (inAppUploads()) void submitInBackground(a.id, photos, videos);
+    if (inAppUploads()) void submitInBackground(a.id, photos, videos, order);
   };
 
   const rows: [string, string, StepKey][] = [
@@ -889,7 +898,13 @@ const SubmitQueued: React.FC<{ auction: AuctionDetail }> = ({ auction: a }) => {
             type="button"
             className="font-semibold underline"
             onClick={() =>
-              submitLater(queryClient, a.id, countTaken(a, uploads, 'photo'), countTaken(a, uploads, 'video'))
+              submitLater(
+                queryClient,
+                a.id,
+                countTaken(a, uploads, 'photo'),
+                countTaken(a, uploads, 'video'),
+                chosenOrder(a.id),
+              )
             }
           >
             Qayta urinish

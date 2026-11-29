@@ -70,8 +70,16 @@ function emit() {
   listeners.forEach((l) => l());
 }
 
+/**
+ * Files shown the moment they are taken, while they are still being written to the device
+ * (IndexedDB, or handed to the app in chunks): the tile must not wait for that, or the seller
+ * thinks nothing happened and shoots again.
+ */
+const storing = new Map<string, PendingUpload>();
+
 function setList(auctionId: string, items: PendingUpload[]) {
-  byAuction.set(auctionId, [...items].sort((a, b) => a.createdAt - b.createdAt));
+  const extra = [...storing.values()].filter((u) => u.auctionId === auctionId && !items.some((i) => i.id === u.id));
+  byAuction.set(auctionId, [...items, ...extra].sort((a, b) => a.createdAt - b.createdAt));
   emit();
 }
 
@@ -102,7 +110,52 @@ function keepLocal(id: string, kind: UploadKind, blob: Blob, poster?: Blob) {
   else if (poster) previews.set(id, URL.createObjectURL(poster));
 }
 
+/** The gallery order chosen on this phone, for "Eʼlon qilish" (ids the server can match). */
+export function chosenOrder(auctionId: string): string[] | undefined {
+  return readLocalOrder(auctionId)?.map(resolvedId);
+}
+
+/** Upload id → the server's media id, once the file has arrived (for the local order). */
+const mediaIdOf = new Map<string, string>();
+
+/** The id a tile has now: the server's media id if the upload has arrived, else the upload id. */
+export function resolvedId(id: string): string {
+  return mediaIdOf.get(id) ?? id;
+}
+
+/*
+ * Gallery order chosen while some files were still on the phone (MediaGrid). Kept on the device
+ * until every file in it is on the server, then sent with PUT /media/order and cleared.
+ */
+const ORDER_KEY = (auctionId: string) => `zotdor-media-order-${auctionId}`;
+
+export function readLocalOrder(auctionId: string): string[] | null {
+  try {
+    const raw = localStorage.getItem(ORDER_KEY(auctionId));
+    return raw ? (JSON.parse(raw) as string[]) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function writeLocalOrder(auctionId: string, ids: string[]): void {
+  try {
+    localStorage.setItem(ORDER_KEY(auctionId), JSON.stringify(ids));
+  } catch {
+    // Storage full or disabled: the order lasts for this page only.
+  }
+}
+
+export function clearLocalOrder(auctionId: string): void {
+  try {
+    localStorage.removeItem(ORDER_KEY(auctionId));
+  } catch {
+    // Nothing kept.
+  }
+}
+
 function handOverPreview(uploadId: string, mediaId: string) {
+  if (mediaId) mediaIdOf.set(uploadId, mediaId);
   for (const map of [previews, files]) {
     const url = map.get(uploadId);
     if (!url) continue;
@@ -436,13 +489,28 @@ function newId(): string {
 
 /** Keep the file on the device and send it in the background. Resolves once it is stored. */
 export async function enqueueUpload(input: NewUpload): Promise<void> {
-  const item: StoredUpload = { ...input, id: newId(), state: 'queued', error: '', createdAt: Date.now() };
+  const id = newId();
+  const item: StoredUpload = {
+    ...input,
+    // client_id: lets the server match a gallery order chosen before this file arrived.
+    meta: { ...input.meta, client_id: id },
+    id,
+    state: 'queued',
+    error: '',
+    createdAt: Date.now(),
+  };
   keepLocal(item.id, input.kind, input.blob, input.poster);
+  // On screen now; stored below.
+  storing.set(item.id, strip(item));
+  setList(item.auctionId, byAuction.get(item.auctionId) ?? []);
   try {
     await backend().enqueue(item);
   } catch (e) {
     dropPreview(item.id);
     throw e;
+  } finally {
+    storing.delete(item.id);
+    void refresh(item.auctionId).catch(() => undefined);
   }
 }
 
@@ -471,7 +539,12 @@ export function useUploads(auctionId: string): PendingUpload[] {
  * Android app: also hand "Eʼlon qilish" to the app, which sends it with the files even if the
  * app is closed before the page could (offline). The server ignores a repeated request.
  */
-export async function submitInBackground(auctionId: string, photos: number, videos: number): Promise<boolean> {
+export async function submitInBackground(
+  auctionId: string,
+  photos: number,
+  videos: number,
+  order?: string[],
+): Promise<boolean> {
   const app = nativeBridge();
   if (!app?.submitWhenReady) return false;
   return app.submitWhenReady(
@@ -479,6 +552,7 @@ export async function submitInBackground(auctionId: string, photos: number, vide
       auctionId,
       photos,
       videos,
+      order: order ?? [],
       apiOrigin: apiOrigin(),
       csrf: await currentCsrfToken(),
       origin: window.location.origin,

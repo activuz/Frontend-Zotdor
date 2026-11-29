@@ -272,7 +272,11 @@ class SubmitRequestView(APIView):
         payload = SubmitRequestSerializer(data=request.data)
         payload.is_valid(raise_exception=True)
         services.request_submit(
-            auction_id, me(request), payload.validated_data["photos"], payload.validated_data["videos"]
+            auction_id,
+            me(request),
+            payload.validated_data["photos"],
+            payload.validated_data["videos"],
+            order=payload.validated_data["order"],
         )
         return Response(_detail(request, auction_id), status=status.HTTP_202_ACCEPTED)
 

@@ -5,9 +5,27 @@ import { Skeleton } from '../../components/ui/Skeleton';
 import type { AuctionDetail } from '../auctions/api';
 import { MediaLightbox, Thumb } from '../media/MediaLightbox';
 import { useDeleteMedia, useReorderMedia } from './api';
-import { localFileOf, previewOf, removeUpload, retryUpload, type PendingUpload } from './uploads';
+import {
+  clearLocalOrder,
+  localFileOf,
+  previewOf,
+  readLocalOrder,
+  removeUpload,
+  resolvedId,
+  retryUpload,
+  writeLocalOrder,
+  type PendingUpload,
+} from './uploads';
 
 type Item = AuctionDetail['media'][number];
+
+/** One tile: a file on the server, or one still on the phone. Both can be moved. */
+interface Tile {
+  key: string;
+  kind: 'photo' | 'video';
+  media?: Item;
+  upload?: PendingUpload;
+}
 
 const LONG_PRESS_MS = 250;
 const MOVE_TOLERANCE = 8;
@@ -26,6 +44,10 @@ interface Gesture {
  * Taken photos and videos (F2 step 3). Drag to reorder: grab the handle, or hold a tile for a
  * moment on a phone, then slide it (BR-12a). The first photo is the cover. A tap opens the
  * viewer; the handle also moves a tile with the arrow keys.
+ *
+ * Files still on the phone are in the same grid and move like the others (D-14: nothing waits
+ * for the upload). Their order is kept on the device and sent to the server once every file in
+ * it has arrived (upload id → media id).
  */
 export const MediaGrid: React.FC<{ auction: AuctionDetail; pending?: PendingUpload[] }> = ({
   auction,
@@ -36,24 +58,39 @@ export const MediaGrid: React.FC<{ auction: AuctionDetail; pending?: PendingUplo
   const [viewerAt, setViewerAt] = useState<number | null>(null);
   const [dragOrder, setDragOrder] = useState<string[] | null>(null);
   const [dragId, setDragId] = useState<string | null>(null);
+  const [, setLocalVersion] = useState(0); // re-render after the local order changes
   const gesture = useRef<Gesture | null>(null);
   const dragging = useRef(false);
   const suppressClick = useRef(false);
   const grid = useRef<HTMLUListElement>(null);
 
   const serverOrder = auction.media.map((m) => m.id);
-  const byId = new Map(auction.media.map((m) => [m.id, m]));
-  const list = (dragOrder ?? serverOrder).map((id) => byId.get(id)).filter((m): m is Item => Boolean(m));
+  const tiles = new Map<string, Tile>();
+  for (const m of auction.media) tiles.set(m.id, { key: m.id, kind: m.kind, media: m });
+  for (const u of pending) tiles.set(u.id, { key: u.id, kind: u.kind, upload: u });
+  const defaultOrder = [...serverOrder, ...pending.map((u) => u.id)];
+
+  // The seller's own order (kept on the device), then anything new in the usual order.
+  const saved = (readLocalOrder(auction.id) ?? []).map(resolvedId).filter((id) => tiles.has(id));
+  const baseOrder = [...new Set([...saved, ...defaultOrder])];
+  const order = (dragOrder ?? baseOrder).filter((id) => tiles.has(id));
+  const list = order.map((id) => tiles.get(id)).filter((t): t is Tile => Boolean(t));
+
   // What this phone took is shown from the phone (no download back from the server), and can be
-  // opened even while the server is still processing it.
-  const viewable = list
-    .filter((m) => m.status === 'ready' || (m.status === 'processing' && localFileOf(m.id)))
-    .map((m) => {
-      const file = localFileOf(m.id);
-      return file ? { ...m, url: file, thumb_url: previewOf(m.id) ?? m.thumb_url } : m;
-    });
-  const coverId = list.find((m) => m.kind === 'photo' && m.status === 'ready')?.id;
-  const label = (m: Item, i: number) => `${m.kind === 'video' ? 'Video' : 'Rasm'} ${i + 1}`;
+  // opened even while the server is still processing it or it is not uploaded yet.
+  const viewable: Item[] = list.flatMap((t): Item[] => {
+    const file = localFileOf(t.key);
+    if (t.media) {
+      if (t.media.status === 'ready' || (t.media.status === 'processing' && file)) {
+        return [file ? { ...t.media, url: file, thumb_url: previewOf(t.key) ?? t.media.thumb_url } : t.media];
+      }
+      return [];
+    }
+    if (!file) return [];
+    return [{ id: t.key, kind: t.kind, status: 'ready', url: file, thumb_url: previewOf(t.key) ?? '' }];
+  });
+  const coverKey = list.find((t) => t.kind === 'photo' && t.media?.status !== 'failed' && t.upload?.state !== 'failed')?.key;
+  const label = (t: Tile, i: number) => `${t.kind === 'video' ? 'Video' : 'Rasm'} ${i + 1}`;
 
   // While a tile is dragged with a finger, the page must not scroll.
   useEffect(() => {
@@ -66,15 +103,38 @@ export const MediaGrid: React.FC<{ auction: AuctionDetail; pending?: PendingUplo
     return () => el.removeEventListener('touchmove', block);
   }, []);
 
+  // A local order waits until every file in it is on the server, then goes there once.
+  const pendingKey = pending.map((u) => u.id).join();
+  const serverKey = serverOrder.join();
+  useEffect(() => {
+    const local = readLocalOrder(auction.id);
+    if (!local || reorder.isPending) return;
+    const ids = local.map(resolvedId);
+    const stillOnPhone = new Set(pendingKey ? pendingKey.split(',') : []);
+    if (ids.some((id) => stillOnPhone.has(id))) return;
+    const onServer = serverKey ? serverKey.split(',') : [];
+    const known = new Set(onServer);
+    const next = [...new Set([...ids.filter((id) => known.has(id)), ...onServer])];
+    clearLocalOrder(auction.id);
+    if (next.join() !== serverKey) reorder.mutate(next);
+  }, [auction.id, pendingKey, serverKey, reorder]);
+
   const commit = (next: string[]) => {
-    if (next.join() !== serverOrder.join()) reorder.mutate(next);
+    const allOnServer = next.every((id) => tiles.get(id)?.media);
+    if (allOnServer && pending.length === 0) {
+      clearLocalOrder(auction.id);
+      if (next.join() !== serverOrder.join()) reorder.mutate(next);
+      return;
+    }
+    writeLocalOrder(auction.id, next);
+    setLocalVersion((v) => v + 1);
   };
 
   const startDrag = (id: string) => {
     dragging.current = true;
     suppressClick.current = true;
     setDragId(id);
-    setDragOrder(serverOrder);
+    setDragOrder(order);
     navigator.vibrate?.(10);
   };
 
@@ -114,7 +174,7 @@ export const MediaGrid: React.FC<{ auction: AuctionDetail; pending?: PendingUplo
     const target = over?.dataset.mediaId;
     if (!target || target === g.id) return;
     setDragOrder((prev) => {
-      const base = prev ?? serverOrder;
+      const base = prev ?? order;
       const from = base.indexOf(g.id);
       const to = base.indexOf(target);
       if (from < 0 || to < 0) return base;
@@ -126,10 +186,10 @@ export const MediaGrid: React.FC<{ auction: AuctionDetail; pending?: PendingUplo
   };
 
   const moveBy = (id: string, delta: number) => {
-    const from = serverOrder.indexOf(id);
+    const from = order.indexOf(id);
     const to = from + delta;
-    if (from < 0 || to < 0 || to >= serverOrder.length) return;
-    const next = [...serverOrder];
+    if (from < 0 || to < 0 || to >= order.length) return;
+    const next = [...order];
     next.splice(from, 1);
     next.splice(to, 0, id);
     commit(next);
@@ -142,7 +202,7 @@ export const MediaGrid: React.FC<{ auction: AuctionDetail; pending?: PendingUplo
     onPointerCancel: () => endGesture(false),
   });
 
-  if (auction.media.length === 0 && pending.length === 0) return null;
+  if (list.length === 0) return null;
 
   return (
     <div className="space-y-2">
@@ -153,84 +213,102 @@ export const MediaGrid: React.FC<{ auction: AuctionDetail; pending?: PendingUplo
       {remove.isError && <Alert>{remove.error.message}</Alert>}
       {reorder.isError && <Alert>{reorder.error.message}</Alert>}
       <ul ref={grid} className="grid grid-cols-3 sm:grid-cols-4 gap-2" aria-label="Olingan fayllar">
-        {list.map((m, i) => (
-          <li
-            key={m.id}
-            data-media-id={m.id}
-            className={`relative aspect-square overflow-hidden rounded-xl border bg-page transition-transform ${m.id === dragId ? 'z-10 scale-105 border-brand shadow-lg ring-2 ring-brand' : 'border-line'}`}
-          >
-            <button
-              type="button"
-              {...gestureHandlers(m.id, false)}
-              onContextMenu={(e) => e.preventDefault()}
-              onClick={() => {
-                if (suppressClick.current) {
-                  suppressClick.current = false;
-                  return;
-                }
-                const at = viewable.findIndex((v) => v.id === m.id);
-                if (at >= 0) setViewerAt(at);
-              }}
-              aria-label={`${label(m, i)}ni koʻrish`}
-              style={{ WebkitTouchCallout: 'none' }}
-              className="block h-full w-full select-none"
+        {list.map((t, i) => {
+          const m = t.media;
+          const u = t.upload;
+          const src = previewOf(t.key);
+          const failed = m?.status === 'failed' || u?.state === 'failed';
+          const busy = m?.status === 'processing' || (u !== undefined && u.state !== 'failed');
+          return (
+            <li
+              key={t.key}
+              data-media-id={t.key}
+              className={`relative aspect-square overflow-hidden rounded-xl border bg-page transition-transform ${t.key === dragId ? 'z-10 scale-105 border-brand shadow-lg ring-2 ring-brand' : 'border-line'}`}
             >
-              {previewOf(m.id) ? (
-                <img src={previewOf(m.id)} alt="" draggable={false} className="h-full w-full object-cover" />
-              ) : m.thumb_url ? (
-                <Thumb media={m} />
-              ) : (
-                <Skeleton className="h-full w-full rounded-none" />
+              <button
+                type="button"
+                {...gestureHandlers(t.key, false)}
+                onContextMenu={(e) => e.preventDefault()}
+                onClick={() => {
+                  if (suppressClick.current) {
+                    suppressClick.current = false;
+                    return;
+                  }
+                  const at = viewable.findIndex((v) => v.id === t.key);
+                  if (at >= 0) setViewerAt(at);
+                }}
+                aria-label={`${label(t, i)}ni koʻrish`}
+                style={{ WebkitTouchCallout: 'none' }}
+                className="block h-full w-full select-none"
+              >
+                {src ? (
+                  <img src={src} alt="" draggable={false} className="h-full w-full object-cover" />
+                ) : m?.thumb_url ? (
+                  <Thumb media={m} />
+                ) : (
+                  <Skeleton className="h-full w-full rounded-none" />
+                )}
+                {busy && (
+                  <span aria-hidden="true" className="pointer-events-none absolute inset-0 animate-pulse bg-surface/25" />
+                )}
+                {t.kind === 'video' && (src || m?.thumb_url) && (
+                  <Play className="absolute inset-0 m-auto h-7 w-7 fill-surface text-surface drop-shadow" aria-hidden="true" />
+                )}
+                {u && u.state !== 'failed' && <span className="sr-only">fonda yuborilmoqda</span>}
+              </button>
+              {t.key === coverKey && (
+                <span className="pointer-events-none absolute bottom-1 left-1 rounded-md bg-ink/80 px-1.5 text-[13px] font-semibold text-surface">
+                  Muqova
+                </span>
               )}
-              {m.status === 'processing' && (
-                <span aria-hidden="true" className="pointer-events-none absolute inset-0 animate-pulse bg-surface/25" />
+              {failed && m && (
+                <span className="pointer-events-none absolute inset-x-0 bottom-0 bg-danger px-1 text-[13px] text-surface">
+                  Xato
+                </span>
               )}
-              {m.kind === 'video' && m.thumb_url && (
-                <Play className="absolute inset-0 m-auto h-7 w-7 fill-surface text-surface drop-shadow" aria-hidden="true" />
+              {failed && u && (
+                <div className="absolute inset-x-0 bottom-0 flex flex-col gap-1 bg-ink/70 p-1">
+                  <p className="text-[13px] leading-tight text-surface">{u.error || 'Yuborib boʻlmadi.'}</p>
+                  <button
+                    type="button"
+                    onClick={() => void retryUpload(u.id)}
+                    aria-label={`${label(t, i)}ni qayta yuborish`}
+                    className="flex min-h-touch items-center justify-center rounded-lg bg-surface text-ink"
+                  >
+                    <RotateCcw className="h-5 w-5" aria-hidden="true" />
+                  </button>
+                </div>
               )}
-            </button>
-            {m.id === coverId && (
-              <span className="pointer-events-none absolute bottom-1 left-1 rounded-md bg-ink/80 px-1.5 text-[13px] font-semibold text-surface">
-                Muqova
-              </span>
-            )}
-            {m.status === 'failed' && (
-              <span className="pointer-events-none absolute inset-x-0 bottom-0 bg-danger px-1 text-[13px] text-surface">
-                Xato
-              </span>
-            )}
-            <button
-              type="button"
-              {...gestureHandlers(m.id, true)}
-              onKeyDown={(e) => {
-                const delta = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[e.key];
-                if (delta) {
-                  e.preventDefault();
-                  moveBy(m.id, delta);
-                }
-              }}
-              aria-label={`${label(m, i)}ni koʻchirish. Chap yoki oʻng strelka tugmasini bosing.`}
-              className="absolute left-0 top-0 flex min-h-touch min-w-touch cursor-grab touch-none items-start justify-start p-1 active:cursor-grabbing"
-            >
-              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-surface/90 text-ink">
-                <GripVertical className="h-5 w-5" aria-hidden="true" />
-              </span>
-            </button>
-            <button
-              type="button"
-              onClick={() => remove.mutate(m.id)}
-              aria-label={`${label(m, i)}ni oʻchirish`}
-              className="absolute right-0 top-0 flex min-h-touch min-w-touch items-start justify-end p-1"
-            >
-              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-surface/90 text-danger">
-                <Trash2 className="h-5 w-5" aria-hidden="true" />
-              </span>
-            </button>
-          </li>
-        ))}
-        {pending.map((u) => (
-          <PendingTile key={u.id} upload={u} />
-        ))}
+              <button
+                type="button"
+                {...gestureHandlers(t.key, true)}
+                onKeyDown={(e) => {
+                  const delta = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[e.key];
+                  if (delta) {
+                    e.preventDefault();
+                    moveBy(t.key, delta);
+                  }
+                }}
+                aria-label={`${label(t, i)}ni koʻchirish. Chap yoki oʻng strelka tugmasini bosing.`}
+                className="absolute left-0 top-0 flex min-h-touch min-w-touch cursor-grab touch-none items-start justify-start p-1 active:cursor-grabbing"
+              >
+                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-surface/90 text-ink">
+                  <GripVertical className="h-5 w-5" aria-hidden="true" />
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => (m ? remove.mutate(m.id) : u && void removeUpload(u.id))}
+                aria-label={`${label(t, i)}ni oʻchirish`}
+                className="absolute right-0 top-0 flex min-h-touch min-w-touch items-start justify-end p-1"
+              >
+                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-surface/90 text-danger">
+                  <Trash2 className="h-5 w-5" aria-hidden="true" />
+                </span>
+              </button>
+            </li>
+          );
+        })}
       </ul>
 
       <MediaLightbox
@@ -240,50 +318,5 @@ export const MediaGrid: React.FC<{ auction: AuctionDetail; pending?: PendingUplo
         onClose={() => setViewerAt(null)}
       />
     </div>
-  );
-};
-
-/**
- * Taken but not on the server yet. Same tile as the others, so nothing jumps when it arrives:
- * the local picture stays (previewOf hands it to the server's media id) until the thumbnail.
- */
-const PendingTile: React.FC<{ upload: PendingUpload }> = ({ upload: u }) => {
-  const src = previewOf(u.id);
-  const name = u.kind === 'video' ? 'Video' : 'Rasm';
-  return (
-    <li className="relative aspect-square overflow-hidden rounded-xl border border-line bg-page">
-      {src ? <img src={src} alt="" className="h-full w-full object-cover" /> : <Skeleton className="h-full w-full rounded-none" />}
-      {u.kind === 'video' && (
-        <Play className="absolute inset-0 m-auto h-7 w-7 fill-surface text-surface drop-shadow" aria-hidden="true" />
-      )}
-      {u.state === 'failed' ? (
-        <div className="absolute inset-0 flex flex-col justify-end gap-1 bg-ink/60 p-1">
-          <p className="text-[13px] leading-tight text-surface">{u.error || 'Yuborib boʻlmadi.'}</p>
-          <div className="flex gap-1">
-            <button
-              type="button"
-              onClick={() => void retryUpload(u.id)}
-              aria-label={`${name}ni qayta yuborish`}
-              className="flex min-h-touch flex-1 items-center justify-center rounded-lg bg-surface text-ink"
-            >
-              <RotateCcw className="h-5 w-5" aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              onClick={() => void removeUpload(u.id)}
-              aria-label={`${name}ni oʻchirish`}
-              className="flex min-h-touch flex-1 items-center justify-center rounded-lg bg-surface text-danger"
-            >
-              <Trash2 className="h-5 w-5" aria-hidden="true" />
-            </button>
-          </div>
-        </div>
-      ) : (
-        <>
-          <span aria-hidden="true" className="pointer-events-none absolute inset-0 animate-pulse bg-surface/25" />
-          <span className="sr-only">{name} fonda yuborilmoqda</span>
-        </>
-      )}
-    </li>
   );
 };

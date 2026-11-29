@@ -182,6 +182,7 @@ class UploadWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         val body = JSONObject()
             .put("photos", submit.optInt("photos"))
             .put("videos", submit.optInt("videos"))
+            .put("order", submit.optJSONArray("order") ?: org.json.JSONArray())
             .toString()
             .toByteArray()
         val url = "${submit.getString("apiOrigin")}/api/v1/auctions/$auctionId/submit-request"
