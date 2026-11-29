@@ -14,7 +14,7 @@ Har bir oqim uchun asosiy yo‘l va muhim chetki holatlar keltirilgan. Biznes qo
 | `/sell/:id?step=details\|time\|media\|review` | Auksion yaratish ustasi (qoralama serverda saqlanadi) | ha |
 | `/a/:id/decision` | G‘olibni tanlash | ha (egasi) |
 | `/deals/:id` | Bitim | ha (tomonlar) |
-| `/me` | Profil menyusi | ha |
+| `/me` | Profil menyusi; ism ostida "Mavjud mablag‘" qatori (qarz bo‘lsa qizil), bosilsa `/wallet` ochiladi | ha |
 | `/me/auctions`, `/me/bids`, `/me/deals`, `/me/saved` | Ro‘yxatlar | ha |
 | `/wallet` | Hamyon (`?payment=` — to‘lov holati, `?topup=` — tavsiya etilgan summa) | ha |
 | `/wallet/test-payment/:id` | Faqat `fake` to‘lov provayderi uchun test sahifasi | ha |

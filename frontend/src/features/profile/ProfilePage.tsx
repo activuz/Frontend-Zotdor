@@ -17,7 +17,8 @@ import {
 } from 'lucide-react';
 import { useLogout, useMe } from '../auth/api';
 import { PageLoading } from '../../components/ui/PageState';
-import { formatDate } from '../../lib/format';
+import { formatDate, formatSom } from '../../lib/format';
+import { useWallet } from '../wallet/api';
 import { LocationPrompt } from '../location/LocationPrompt';
 import { LocationPicker } from '../location/LocationPicker';
 import { useDeviceLocation } from '../location/useDeviceLocation';
@@ -31,7 +32,6 @@ const MENU = [
   { to: '/me/deals', label: 'Bitimlarim', icon: Handshake },
   { to: '/me/saved', label: 'Saqlanganlar', icon: Bookmark },
   { to: '/notifications', label: 'Bildirishnomalar', icon: Bell },
-  { to: '/wallet', label: 'Hamyon', icon: WalletIcon },
 ];
 
 const LEGAL = [
@@ -52,7 +52,7 @@ export const ProfilePage: React.FC = () => {
   return (
     <div className="max-w-xl mx-auto space-y-4">
       <section className="bg-surface rounded-2xl border border-line p-5">
-        <h1 className="font-display text-[28px] leading-tight text-ink">{fullName}</h1>
+        <h1 className="font-display text-[28px] leading-tight text-ink break-words">{fullName}</h1>
         <dl className="mt-4 space-y-2 text-[15px] text-ink">
           <div className="flex items-center gap-2">
             <Phone className="w-4 h-4 text-brand" aria-hidden="true" />
@@ -82,6 +82,7 @@ export const ProfilePage: React.FC = () => {
             Ommaviy profilim
           </Link>
         </div>
+        <Balance />
       </section>
 
       <MyLocation />
@@ -149,6 +150,60 @@ export const ProfilePage: React.FC = () => {
         {logout.isPending ? 'Chiqilmoqda…' : 'Chiqish'}
       </button>
     </div>
+  );
+};
+
+/**
+ * The wallet's available amount at the foot of the profile card. It sits on its own row, under the
+ * name, so a long name never pushes it aside; the whole row opens the wallet.
+ */
+const Balance: React.FC = () => {
+  const wallet = useWallet();
+  const shell = '-mx-5 -mb-5 mt-5 border-t border-line px-5 py-3';
+
+  if (wallet.isError) {
+    return (
+      <div className={`${shell} flex flex-wrap items-center justify-between gap-2`}>
+        <p className="text-[15px] text-danger">Balansni yuklab boʻlmadi.</p>
+        <button
+          type="button"
+          onClick={() => void wallet.refetch()}
+          className="min-h-touch px-3 rounded-xl text-[15px] font-semibold text-ink"
+        >
+          Qayta urinish
+        </button>
+      </div>
+    );
+  }
+
+  const w = wallet.data;
+  return (
+    <Link
+      to="/wallet"
+      aria-label={w ? `Hamyon: mavjud mablagʻ ${formatSom(w.available)}` : 'Hamyon'}
+      className={`${shell} flex min-h-touch items-center gap-3 rounded-b-2xl hover:bg-brand-soft`}
+    >
+      <WalletIcon className="w-5 h-5 shrink-0 text-brand" aria-hidden="true" />
+      <span className="min-w-0 flex-1">
+        <span className="block text-[13px] text-ink-muted">Mavjud mablagʻ</span>
+        {w ? (
+          <span
+            className={`block font-display text-[22px] leading-tight tabular-nums break-words ${w.has_debt ? 'text-danger' : 'text-ink'}`}
+          >
+            {formatSom(w.available)}
+          </span>
+        ) : (
+          <span className="mt-1 block h-6 w-32 animate-pulse rounded-lg bg-line" aria-hidden="true" />
+        )}
+        {w?.has_debt && (
+          <span className="block text-[13px] font-semibold text-danger">Qarz: {formatSom(-w.main_balance)}</span>
+        )}
+      </span>
+      <span className="shrink-0 inline-flex items-center gap-1 text-[15px] font-semibold text-ink">
+        Toʻldirish
+        <ChevronRight className="w-5 h-5 text-ink-muted" aria-hidden="true" />
+      </span>
+    </Link>
   );
 };
 
