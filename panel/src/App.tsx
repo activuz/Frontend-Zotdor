@@ -11,6 +11,7 @@ import { AuctionQueue, AuctionReview } from './pages/Auctions';
 import { BugReports, Claims, Leads, Refunds, Reports } from './pages/Queues';
 import { UserDetail, Users } from './pages/Users';
 import { Settings } from './pages/Settings';
+import { Legal } from './pages/Legal';
 import { Taxonomy } from './pages/Taxonomy';
 import { Audit } from './pages/Audit';
 
@@ -36,6 +37,7 @@ const Staff: React.FC = () => (
         <Route path="/users" element={<Users />} />
         <Route path="/users/:id" element={<UserDetail />} />
         <Route path="/settings" element={<Settings />} />
+        <Route path="/legal" element={<Legal />} />
         <Route path="/taxonomy" element={<AdminOnly><Taxonomy /></AdminOnly>} />
         <Route path="/audit" element={<AdminOnly><Audit /></AdminOnly>} />
         <Route path="*" element={<EmptyState title="Sahifa topilmadi" action={{ to: '/', label: 'Bosh sahifaga' }} />} />

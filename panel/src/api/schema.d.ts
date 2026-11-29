@@ -213,6 +213,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/panel/legal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["panel_legal_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/panel/legal/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Admins edit the Markdown; every change is written to the audit log. */
+        get: operations["panel_legal_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** @description Admins edit the Markdown; every change is written to the audit log. */
+        patch: operations["panel_legal_partial_update"];
+        trace?: never;
+    };
     "/api/panel/refund-requests": {
         parameters: {
             query?: never;
@@ -893,6 +927,39 @@ export interface paths {
         put?: never;
         /** @description Public contact form on the landing page (FR-18). No session is used, so no CSRF check. */
         post: operations["v1_leads_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/legal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Terms, privacy, offer (FR-17), in display order. Edited in the panel. */
+        get: operations["v1_legal_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/legal/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["v1_legal_retrieve"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1696,6 +1763,25 @@ export interface components {
          * @enum {string}
          */
         LeadStatusInStatusEnum: "contacted" | "closed";
+        LegalDocument: {
+            slug: string;
+            title: string;
+            description: string;
+            /** @description Markdown; {{telefon}} and {{telegram}} come from /config */
+            body: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        LegalPanel: {
+            readonly slug: components["schemas"]["SlugEnum"];
+            title: string;
+            /** @description Qidiruv tizimlari uchun qisqa tavsif */
+            description?: string;
+            /** @description Markdown */
+            body: string;
+            /** Format: date-time */
+            readonly updated_at: string;
+        };
         LocationInRequest: {
             /** Format: double */
             lat: number;
@@ -2224,6 +2310,13 @@ export interface components {
             /** Format: double */
             lng?: number | null;
         };
+        PatchedLegalPanelRequest: {
+            title?: string;
+            /** @description Qidiruv tizimlari uchun qisqa tavsif */
+            description?: string;
+            /** @description Markdown */
+            body?: string;
+        };
         PatchedProfileUpdateRequest: {
             first_name?: string;
             last_name?: string;
@@ -2251,6 +2344,8 @@ export interface components {
             videos_min?: number;
             videos_max?: number;
             video_max_s?: number;
+            contact_phone?: string;
+            contact_telegram?: string;
         };
         Payment: {
             /** Format: uuid */
@@ -2318,6 +2413,9 @@ export interface components {
             videos_max: number;
             video_max_s: number;
             video_min_s: number;
+            contact_phone: string;
+            contact_telegram: string;
+            telegram_bot_url: string;
             min_bid_pct: number;
             max_bid_pct: number;
             topup_min: number;
@@ -2465,6 +2563,8 @@ export interface components {
             videos_min?: number;
             videos_max?: number;
             video_max_s?: number;
+            contact_phone?: string;
+            contact_telegram?: string;
             /** Format: date-time */
             readonly updated_at: string;
         };
@@ -2475,6 +2575,13 @@ export interface components {
          * @enum {string}
          */
         SexEnum: "male" | "female" | "any";
+        /**
+         * @description * `terms` - Foydalanish shartlari
+         *     * `privacy` - Maxfiylik siyosati
+         *     * `offer` - Ommaviy oferta
+         * @enum {string}
+         */
+        SlugEnum: "terms" | "privacy" | "offer";
         /**
          * @description * `active` - active
          *     * `won` - won
@@ -2955,6 +3062,73 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PanelLead"];
+                };
+            };
+        };
+    };
+    panel_legal_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LegalPanel"][];
+                };
+            };
+        };
+    };
+    panel_legal_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LegalPanel"];
+                };
+            };
+        };
+    };
+    panel_legal_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedLegalPanelRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedLegalPanelRequest"];
+                "multipart/form-data": components["schemas"]["PatchedLegalPanelRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LegalPanel"];
                 };
             };
         };
@@ -4320,6 +4494,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LeadCreated"];
+                };
+            };
+        };
+    };
+    v1_legal_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LegalDocument"][];
+                };
+            };
+        };
+    };
+    v1_legal_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LegalDocument"];
                 };
             };
         };

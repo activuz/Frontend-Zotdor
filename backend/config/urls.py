@@ -4,7 +4,7 @@ from django.contrib import admin
 from django.urls import include, path
 from drf_spectacular.views import SpectacularAPIView
 
-from core.views import HealthView, PublicConfigView
+from core.views import HealthView, LegalDetailView, LegalListView, PublicConfigView
 from payments.urls import click_urlpatterns
 from seo.views import robots_txt
 from telegram_bot.views import TelegramWebhookView
@@ -14,6 +14,8 @@ urlpatterns = [
     path("robots.txt", robots_txt, name="robots"),
     path("api/seo/", include("seo.urls")),
     path("api/v1/config", PublicConfigView.as_view(), name="public-config"),
+    path("api/v1/legal", LegalListView.as_view(), name="legal-list"),
+    path("api/v1/legal/<str:slug>", LegalDetailView.as_view(), name="legal-detail"),
     path("api/v1/reference/", include("reference.urls")),
     path("api/v1/", include("accounts.urls")),
     path("api/v1/", include("wallet.urls")),

@@ -44,7 +44,9 @@ Xato kodlari:
 
 `GET /reference/regions` — viloyatlar va ularning tumanlari.
 `GET /reference/taxonomy` — `{directions, animal_types[{id, name, direction_ids, classes, breeds}]}`.
-`GET /config` — mijozga kerakli platforma chegaralari: `{commission_rate_bp, cashback_pct, min_duration_min, max_duration_min, max_schedule_ahead_days, photos_min, photos_max, videos_min, videos_max, video_max_s, video_min_s, min_bid_pct, max_bid_pct, topup_min, topup_max}`. Qiymatlar `PlatformSettings` dan olinadi, panelda o‘zgartiriladi. `video_min_s` (3) — serverdagi `auctions.media.VIDEO_MIN_S`: telefon videoni yuborishdan oldin shu chegara bilan o‘zi tekshiradi.
+`GET /config` — mijozga kerakli platforma chegaralari: `{commission_rate_bp, cashback_pct, min_duration_min, max_duration_min, max_schedule_ahead_days, photos_min, photos_max, videos_min, videos_max, video_max_s, video_min_s, min_bid_pct, max_bid_pct, topup_min, topup_max}`. Qiymatlar `PlatformSettings` dan olinadi, panelda o‘zgartiriladi. `video_min_s` (3) — serverdagi `auctions.media.VIDEO_MIN_S`: telefon videoni yuborishdan oldin shu chegara bilan o‘zi tekshiradi. `contact_phone`, `contact_telegram` — panelda tahrirlanadigan ommaviy kontaktlar (bo‘sh bo‘lsa, ko‘rsatilmaydi). `telegram_bot_url` env'dagi `TELEGRAM_BOT_USERNAME` dan olinadi.
+
+`GET /legal` va `GET /legal/{slug}` (`terms`, `privacy`, `offer`) — huquqiy hujjatlar (FR-17): `{slug, title, description, body, updated_at}`. `body` — Markdown. Undagi `{{telefon}}` va `{{telegram}}` belgilarini mijoz `/config` dagi kontaktlar bilan almashtiradi. Hujjat topilmasa — `404 not_found`.
 
 ## Auksionlar
 
@@ -193,6 +195,7 @@ Batafsil: [SEO.md](SEO.md).
 | `/users/{id}/wallet/adjust` | `{bucket, amount, note}` | admin |
 | `/users/{id}/role` | `{role}` | admin |
 | `/settings` | GET, PATCH | admin |
+| `/legal`, `/legal/{slug}` | GET (moderator), PATCH `{title?, description?, body?}` (admin, audit: `legal.update`) | huquqiy hujjatlarning Markdown matni |
 | `/taxonomy/*`, `/regions/*` | CRUD | admin |
 | `/audit-log` | | admin |
 | `/stats` | `{auctions_by_status, queues: {pending_review, reports, claims, refunds, leads}, deals_7d, commission_7d, new_users_7d}` | mod |

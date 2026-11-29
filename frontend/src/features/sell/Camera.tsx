@@ -19,7 +19,8 @@ const VIDEO_HINT = 'Molni atrofidan aylanib, yurganini koʻrsatib video oling';
 type CamError = 'denied' | 'missing' | 'unsupported' | null;
 
 function pickVideoType(): string {
-  const types = ['video/mp4', 'video/webm;codecs=vp8', 'video/webm'];
+  // The audio codec is named too: "codecs=vp8" alone would record the picture only.
+  const types = ['video/mp4', 'video/webm;codecs=vp8,opus', 'video/webm'];
   return types.find((t) => typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported(t)) ?? '';
 }
 
@@ -133,12 +134,18 @@ const LiveCamera: React.FC<{
       setCamError('unsupported');
       return;
     }
+    const video = { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } };
     try {
       // No network here: the capture session is opened by the uploader (uploads.ts).
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } },
-        audio: false,
-      });
+      // The microphone is asked for too, so recorded videos carry sound. If it is refused or
+      // missing, the camera still opens and videos are recorded without sound.
+      let stream: MediaStream;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ video, audio: true });
+      } catch {
+        stream = await navigator.mediaDevices.getUserMedia({ video, audio: false });
+        setNotice('Mikrofonga ruxsat berilmagan, video ovozsiz yoziladi.');
+      }
       streamRef.current = stream;
       setActive(true);
       requestAnimationFrame(() => {

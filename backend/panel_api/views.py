@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import uuid
 from datetime import timedelta
 from typing import Any
@@ -25,7 +26,7 @@ from auctions.views import base_queryset
 from core import audit
 from core.errors import DomainError
 from core.http import data_of
-from core.models import PlatformSettings, StaffAuditLog
+from core.models import LegalDocument, PlatformSettings, StaffAuditLog
 from deals import services as deal_services
 from deals.models import Deal, DealClaim
 from feedback import services as bug_services
@@ -676,6 +677,17 @@ class SettingsSerializer(serializers.ModelSerializer[PlatformSettings]):
         cashback = attrs.get("cashback_pct")
         if cashback is not None and cashback > 100:
             raise serializers.ValidationError({"cashback_pct": ["Keshbek 100% dan oshmasin."]})
+        # Contacts: empty hides them everywhere; otherwise a real Uzbek number / Telegram link.
+        phone = attrs.get("contact_phone")
+        if phone and not re.fullmatch(r"\+998\d{9}", phone):
+            raise serializers.ValidationError(
+                {"contact_phone": ["Raqam +998XXXXXXXXX koʻrinishida boʻlsin."]}
+            )
+        telegram = attrs.get("contact_telegram")
+        if telegram and not re.fullmatch(r"https://t\.me/[A-Za-z0-9_]{4,64}", telegram):
+            raise serializers.ValidationError(
+                {"contact_telegram": ["Havola https://t.me/kanal koʻrinishida boʻlsin."]}
+            )
         return attrs
 
 
@@ -707,6 +719,62 @@ class SettingsView(APIView):
                 ip=_ip(request),
             )
         return Response(SettingsSerializer(obj).data)
+
+
+# --- legal documents (FR-17) -------------------------------------------------------------------
+
+
+class LegalPanelSerializer(serializers.ModelSerializer[LegalDocument]):
+    class Meta:
+        model = LegalDocument
+        fields = ["slug", "title", "description", "body", "updated_at"]
+        read_only_fields = ["slug", "updated_at"]
+
+
+class LegalPanelListView(APIView):
+    permission_classes = [IsModerator]
+
+    @extend_schema(responses=LegalPanelSerializer(many=True))
+    def get(self, request: Request) -> Response:
+        return Response(LegalPanelSerializer(LegalDocument.objects.all(), many=True).data)
+
+
+class LegalPanelDetailView(APIView):
+    """Admins edit the Markdown; every change is written to the audit log."""
+
+    def get_permissions(self) -> list[Any]:
+        return [IsModerator()] if self.request.method == "GET" else [IsAdmin()]
+
+    def _doc(self, slug: str) -> LegalDocument:
+        doc = LegalDocument.objects.filter(slug=slug).first()
+        if doc is None:
+            raise DomainError("not_found", "Hujjat topilmadi.", status.HTTP_404_NOT_FOUND)
+        return doc
+
+    @extend_schema(responses=LegalPanelSerializer)
+    def get(self, request: Request, slug: str) -> Response:
+        return Response(LegalPanelSerializer(self._doc(slug)).data)
+
+    @extend_schema(request=LegalPanelSerializer, responses=LegalPanelSerializer)
+    def patch(self, request: Request, slug: str) -> Response:
+        doc = self._doc(slug)
+        fields = ("title", "description", "body")
+        before = {f: getattr(doc, f) for f in fields}
+        payload = LegalPanelSerializer(doc, data=request.data, partial=True)
+        payload.is_valid(raise_exception=True)
+        with transaction.atomic():
+            payload.save(updated_by=_staff(request))
+            changed = {f: getattr(doc, f) for f in fields if getattr(doc, f) != before[f]}
+            audit.log(
+                _staff(request),
+                "legal.update",
+                "legal",
+                doc.slug,
+                before={f: before[f] for f in changed},
+                after=changed,
+                ip=_ip(request),
+            )
+        return Response(LegalPanelSerializer(doc).data)
 
 
 # --- taxonomy (admin) ----------------------------------------------------------------------

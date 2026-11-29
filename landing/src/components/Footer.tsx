@@ -4,17 +4,18 @@ import React from "react";
 import { useLanguage } from "@/context/LanguageContext";
 import { SITE_URL, siteUrl } from "@/api/http";
 import { fill } from "@/lib/i18n";
-import { CONTACTS } from "@/lib/contacts";
+import type { Contacts } from "@/lib/contacts";
 import { Container } from "./ui";
 
-export const Footer: React.FC = () => {
+/** Contacts come from the panel settings (/config); an empty one is simply not listed. */
+export const Footer: React.FC<{ contacts: Contacts }> = ({ contacts }) => {
   const { t, toggle } = useLanguage();
   const links = [
     { href: SITE_URL, label: `${t.footer.site}: ${SITE_URL.replace(/^https?:\/\//, "")}` },
-    { href: CONTACTS.channel, label: t.footer.channel, external: true },
-    { href: CONTACTS.bot, label: t.footer.bot, external: true },
-    { href: `tel:${CONTACTS.phone}`, label: `${t.footer.phone}: ${CONTACTS.phoneLabel}` },
-  ];
+    contacts.channel && { href: contacts.channel, label: t.footer.channel, external: true },
+    contacts.bot && { href: contacts.bot, label: t.footer.bot, external: true },
+    contacts.phone && { href: `tel:${contacts.phone}`, label: `${t.footer.phone}: ${contacts.phoneLabel}` },
+  ].filter((l): l is { href: string; label: string; external?: boolean } => Boolean(l));
 
   return (
     <footer className="border-t border-line bg-page py-10">

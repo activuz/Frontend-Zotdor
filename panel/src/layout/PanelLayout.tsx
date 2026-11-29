@@ -27,6 +27,7 @@ export const PanelLayout: React.FC<{ children: React.ReactNode }> = ({ children 
     { to: '/bug-reports', label: 'Xatolik xabarlari', count: q?.bug_reports },
     { to: '/users', label: 'Foydalanuvchilar' },
     { to: '/settings', label: 'Sozlamalar' },
+    { to: '/legal', label: 'Huquqiy hujjatlar' },
     { to: '/taxonomy', label: 'Toifalar va tumanlar', admin: true },
     { to: '/audit', label: 'Audit jurnali', admin: true },
   ];

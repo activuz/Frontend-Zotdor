@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import timedelta
+from typing import Any
 
 from django.conf import settings
 from django.db import DatabaseError, connection
@@ -12,6 +13,7 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from core.errors import DomainError
 from core.models import WorkerHeartbeat
 
 
@@ -69,6 +71,9 @@ class PublicConfigView(APIView):
                 "videos_max": serializers.IntegerField(),
                 "video_max_s": serializers.IntegerField(),
                 "video_min_s": serializers.IntegerField(),
+                "contact_phone": serializers.CharField(),
+                "contact_telegram": serializers.CharField(),
+                "telegram_bot_url": serializers.CharField(),
                 "min_bid_pct": serializers.IntegerField(),
                 "max_bid_pct": serializers.IntegerField(),
                 "topup_min": serializers.IntegerField(),
@@ -95,9 +100,50 @@ class PublicConfigView(APIView):
                 "video_max_s": s.video_max_s,
                 # Same limit the server enforces (auctions.media), so the phone can check first.
                 "video_min_s": VIDEO_MIN_S,
+                # Public contacts, edited in the panel; empty = do not show.
+                "contact_phone": s.contact_phone,
+                "contact_telegram": s.contact_telegram,
+                "telegram_bot_url": (
+                    f"https://t.me/{settings.TELEGRAM_BOT_USERNAME.lstrip('@')}"
+                    if settings.TELEGRAM_BOT_USERNAME
+                    else ""
+                ),
                 "min_bid_pct": s.min_bid_pct,
                 "max_bid_pct": s.max_bid_pct,
                 "topup_min": settings.TOPUP_MIN,
                 "topup_max": settings.TOPUP_MAX,
             }
         )
+
+
+class LegalDocumentSerializer(serializers.Serializer[Any]):
+    slug = serializers.CharField()
+    title = serializers.CharField()
+    description = serializers.CharField()
+    body = serializers.CharField(help_text="Markdown; {{telefon}} and {{telegram}} come from /config")
+    updated_at = serializers.DateTimeField()
+
+
+class LegalListView(APIView):
+    """Terms, privacy, offer (FR-17), in display order. Edited in the panel."""
+
+    permission_classes = [AllowAny]
+
+    @extend_schema(responses=LegalDocumentSerializer(many=True))
+    def get(self, request: Request) -> Response:
+        from core.models import LegalDocument
+
+        return Response(LegalDocumentSerializer(LegalDocument.objects.all(), many=True).data)
+
+
+class LegalDetailView(APIView):
+    permission_classes = [AllowAny]
+
+    @extend_schema(responses=LegalDocumentSerializer)
+    def get(self, request: Request, slug: str) -> Response:
+        from core.models import LegalDocument
+
+        doc = LegalDocument.objects.filter(slug=slug).first()
+        if doc is None:
+            raise DomainError("not_found", "Hujjat topilmadi.", 404)
+        return Response(LegalDocumentSerializer(doc).data)

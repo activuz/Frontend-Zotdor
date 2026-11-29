@@ -194,6 +194,22 @@ export function useSaveSettings() {
   });
 }
 
+/* Legal documents (FR-17): Markdown edited here, shown on the site. */
+export type LegalDoc = C['LegalPanel'];
+
+export function useLegalDocs() {
+  return useQuery({ queryKey: ['legal'], queryFn: () => api<LegalDoc[]>('GET', `${P}/legal`) });
+}
+
+export function useSaveLegalDoc(slug: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (d: C['PatchedLegalPanelRequest']) => api<LegalDoc>('PATCH', `${P}/legal/${slug}`, d),
+    onSuccess: (doc) =>
+      client.setQueryData<LegalDoc[]>(['legal'], (list) => list?.map((x) => (x.slug === doc.slug ? doc : x))),
+  });
+}
+
 export function useAuditLog(action: string, offset: number) {
   return useQuery({
     queryKey: ['audit', action, offset],

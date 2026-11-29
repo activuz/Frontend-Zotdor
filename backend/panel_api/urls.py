@@ -31,6 +31,8 @@ urlpatterns = [
     path("users/<uuid:user_id>/role", views.UserRoleView.as_view()),
     path("users/<uuid:user_id>/wallet/adjust", views.WalletAdjustView.as_view()),
     path("settings", views.SettingsView.as_view()),
+    path("legal", views.LegalPanelListView.as_view()),
+    path("legal/<str:slug>", views.LegalPanelDetailView.as_view()),
     path("audit-log", views.AuditLogView.as_view()),
     path("", include(router.urls)),
 ]

@@ -7,7 +7,14 @@ import { Button } from '../components/Button';
 import { Alert, inputClass } from '../components/Field';
 import { Title } from './common';
 
-type Key = Exclude<keyof SettingsT, 'updated_at'>;
+type Key = Exclude<keyof SettingsT, 'updated_at' | 'contact_phone' | 'contact_telegram'>;
+type ContactKey = 'contact_phone' | 'contact_telegram';
+
+/** Shown on zotdor.uz, the site and in the legal texts ({{telefon}}, {{telegram}}). Empty = hidden. */
+const CONTACTS: { key: ContactKey; label: string; hint: string; placeholder: string }[] = [
+  { key: 'contact_phone', label: 'Telefon', hint: 'Boʻsh qoldirilsa, hech qayerda koʻrsatilmaydi', placeholder: '+998901234567' },
+  { key: 'contact_telegram', label: 'Telegram kanal', hint: 'Toʻliq havola', placeholder: 'https://t.me/kanal' },
+];
 
 const FIELDS: { key: Key; label: string; hint?: string }[] = [
   { key: 'commission_rate_bp', label: 'Komissiya stavkasi (bazis punkt)', hint: '20 = 0,2%' },
@@ -36,11 +43,16 @@ export const Settings: React.FC = () => {
   const save = useSaveSettings();
   const isAdmin = useMe().data?.role === 'admin';
   const [draft, setDraft] = useState<Partial<Record<Key, string>>>({});
+  const [contactDraft, setContactDraft] = useState<Partial<Record<ContactKey, string>>>({});
 
   if (settings.isPending) return <PageLoading />;
   if (settings.isError) return <PageError message={settings.error.message} onRetry={() => void settings.refetch()} />;
   const s = settings.data;
-  const changed = Object.entries(draft).filter(([k, v]) => v !== undefined && Number(v) !== s[k as Key]);
+  const changedNumbers = Object.entries(draft).filter(([k, v]) => v !== undefined && Number(v) !== s[k as Key]);
+  const changedContacts = Object.entries(contactDraft).filter(
+    ([k, v]) => v !== undefined && v.trim() !== (s[k as ContactKey] ?? ''),
+  );
+  const changed = [...changedNumbers, ...changedContacts];
 
   return (
     <div className="max-w-3xl">
@@ -50,10 +62,37 @@ export const Settings: React.FC = () => {
         className="grid gap-3 sm:grid-cols-2"
         onSubmit={(e) => {
           e.preventDefault();
-          const patch = Object.fromEntries(changed.map(([k, v]) => [k, Number(v)]));
-          save.mutate(patch, { onSuccess: () => setDraft({}) });
+          const patch = {
+            ...Object.fromEntries(changedNumbers.map(([k, v]) => [k, Number(v)])),
+            ...Object.fromEntries(changedContacts.map(([k, v]) => [k, (v ?? '').trim()])),
+          };
+          save.mutate(patch, {
+            onSuccess: () => {
+              setDraft({});
+              setContactDraft({});
+            },
+          });
         }}
       >
+        <fieldset className="sm:col-span-2 grid gap-3 sm:grid-cols-2 rounded-2xl border border-line p-4">
+          <legend className="px-1 text-[15px] font-semibold">Kontaktlar</legend>
+          {CONTACTS.map((f) => (
+            <div key={f.key}>
+              <label htmlFor={f.key} className="block text-[15px] font-semibold mb-1">
+                {f.label}
+              </label>
+              <input
+                id={f.key}
+                disabled={!isAdmin}
+                placeholder={f.placeholder}
+                value={contactDraft[f.key] ?? s[f.key] ?? ''}
+                onChange={(e) => setContactDraft((d) => ({ ...d, [f.key]: e.target.value }))}
+                className={inputClass}
+              />
+              <p className="mt-1 text-[13px] text-ink-muted">{f.hint}</p>
+            </div>
+          ))}
+        </fieldset>
         {FIELDS.map((f) => (
           <div key={f.key}>
             <label htmlFor={f.key} className="block text-[15px] font-semibold mb-1">

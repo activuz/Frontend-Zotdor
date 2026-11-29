@@ -49,6 +49,12 @@ class PlatformSettings(models.Model):
     videos_min = models.PositiveSmallIntegerField(default=1)
     videos_max = models.PositiveSmallIntegerField(default=2)
     video_max_s = models.PositiveSmallIntegerField(default=30)
+    # Public contacts (landing, site, legal texts via {{telefon}} / {{telegram}}). Real values
+    # given by the owner; empty = not shown anywhere (AGENTS.md: no invented contact data).
+    contact_phone = models.CharField(max_length=13, blank=True, default="+998938848910")
+    contact_telegram = models.CharField(
+        max_length=200, blank=True, default="https://t.me/zotdor_chorva_bozor"
+    )
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
@@ -62,6 +68,38 @@ class PlatformSettings(models.Model):
     def load(cls) -> PlatformSettings:
         obj, _ = cls.objects.get_or_create(id=1)
         return obj
+
+
+class LegalDocument(models.Model):
+    """Terms, privacy policy and offer (FR-17) as Markdown, edited by admins in the panel.
+
+    `{{telefon}}` and `{{telegram}}` in the text are filled from PlatformSettings when shown,
+    so a contact changes in one place.
+    """
+
+    class Slug(models.TextChoices):
+        TERMS = "terms", "Foydalanish shartlari"
+        PRIVACY = "privacy", "Maxfiylik siyosati"
+        OFFER = "offer", "Ommaviy oferta"
+
+    slug = models.CharField(max_length=20, choices=Slug.choices, primary_key=True)
+    position = models.PositiveSmallIntegerField(default=0)
+    title = models.CharField(max_length=120)
+    description = models.CharField(
+        max_length=300, blank=True, help_text="Qidiruv tizimlari uchun qisqa tavsif"
+    )
+    body = models.TextField(help_text="Markdown")
+    updated_at = models.DateTimeField(auto_now=True)
+    updated_by = models.ForeignKey(
+        "accounts.User", on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+
+    class Meta:
+        db_table = "legal_documents"
+        ordering = ["position"]
+
+    def __str__(self) -> str:
+        return self.title
 
 
 class WorkerHeartbeat(models.Model):

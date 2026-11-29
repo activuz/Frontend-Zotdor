@@ -379,6 +379,76 @@ paths:
               schema:
                 $ref: '#/components/schemas/PanelLead'
           description: ''
+  /api/panel/legal:
+    get:
+      operationId: panel_legal_list
+      tags:
+      - panel
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/LegalPanel'
+          description: ''
+  /api/panel/legal/{slug}:
+    get:
+      operationId: panel_legal_retrieve
+      description: Admins edit the Markdown; every change is written to the audit
+        log.
+      parameters:
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - panel
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LegalPanel'
+          description: ''
+    patch:
+      operationId: panel_legal_partial_update
+      description: Admins edit the Markdown; every change is written to the audit
+        log.
+      parameters:
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - panel
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedLegalPanelRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedLegalPanelRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedLegalPanelRequest'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LegalPanel'
+          description: ''
   /api/panel/refund-requests:
     get:
       operationId: panel_refund_requests_retrieve
@@ -1888,6 +1958,46 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/LeadCreated'
+          description: ''
+  /api/v1/legal:
+    get:
+      operationId: v1_legal_list
+      description: Terms, privacy, offer (FR-17), in display order. Edited in the
+        panel.
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/LegalDocument'
+          description: ''
+  /api/v1/legal/{slug}:
+    get:
+      operationId: v1_legal_retrieve
+      parameters:
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LegalDocument'
           description: ''
   /api/v1/me:
     get:
@@ -3568,6 +3678,53 @@ components:
       description: |-
         * `contacted` - contacted
         * `closed` - closed
+    LegalDocument:
+      type: object
+      properties:
+        slug:
+          type: string
+        title:
+          type: string
+        description:
+          type: string
+        body:
+          type: string
+          description: Markdown; {{telefon}} and {{telegram}} come from /config
+        updated_at:
+          type: string
+          format: date-time
+      required:
+      - body
+      - description
+      - slug
+      - title
+      - updated_at
+    LegalPanel:
+      type: object
+      properties:
+        slug:
+          allOf:
+          - $ref: '#/components/schemas/SlugEnum'
+          readOnly: true
+        title:
+          type: string
+          maxLength: 120
+        description:
+          type: string
+          description: Qidiruv tizimlari uchun qisqa tavsif
+          maxLength: 300
+        body:
+          type: string
+          description: Markdown
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - body
+      - slug
+      - title
+      - updated_at
     LocationInRequest:
       type: object
       properties:
@@ -5021,6 +5178,21 @@ components:
           type: number
           format: double
           nullable: true
+    PatchedLegalPanelRequest:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 120
+        description:
+          type: string
+          description: Qidiruv tizimlari uchun qisqa tavsif
+          maxLength: 300
+        body:
+          type: string
+          minLength: 1
+          description: Markdown
     PatchedProfileUpdateRequest:
       type: object
       properties:
@@ -5113,6 +5285,12 @@ components:
           type: integer
           maximum: 32767
           minimum: 0
+        contact_phone:
+          type: string
+          maxLength: 13
+        contact_telegram:
+          type: string
+          maxLength: 200
     Payment:
       type: object
       properties:
@@ -5254,6 +5432,12 @@ components:
           type: integer
         video_min_s:
           type: integer
+        contact_phone:
+          type: string
+        contact_telegram:
+          type: string
+        telegram_bot_url:
+          type: string
         min_bid_pct:
           type: integer
         max_bid_pct:
@@ -5265,6 +5449,8 @@ components:
       required:
       - cashback_pct
       - commission_rate_bp
+      - contact_phone
+      - contact_telegram
       - max_bid_pct
       - max_duration_min
       - max_schedule_ahead_days
@@ -5272,6 +5458,7 @@ components:
       - min_duration_min
       - photos_max
       - photos_min
+      - telegram_bot_url
       - topup_max
       - topup_min
       - video_max_s
@@ -5653,6 +5840,12 @@ components:
           type: integer
           maximum: 32767
           minimum: 0
+        contact_phone:
+          type: string
+          maxLength: 13
+        contact_telegram:
+          type: string
+          maxLength: 200
         updated_at:
           type: string
           format: date-time
@@ -5669,6 +5862,16 @@ components:
         * `male` - Erkak
         * `female` - Urgʻochi
         * `any` - Har ikkisi
+    SlugEnum:
+      enum:
+      - terms
+      - privacy
+      - offer
+      type: string
+      description: |-
+        * `terms` - Foydalanish shartlari
+        * `privacy` - Maxfiylik siyosati
+        * `offer` - Ommaviy oferta
     StateEnum:
       enum:
       - active

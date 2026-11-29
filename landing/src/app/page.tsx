@@ -11,7 +11,7 @@ import { TrustSection } from "@/components/TrustSection";
 import { Pricing } from "@/components/Pricing";
 import { Faq } from "@/components/Faq";
 import { faqItems } from "@/lib/faq";
-import { CONTACTS } from "@/lib/contacts";
+import { contactsFrom } from "@/lib/contacts";
 import { ContactForm } from "@/components/ContactForm";
 import { FinalCta } from "@/components/FinalCta";
 import { Footer } from "@/components/Footer";
@@ -28,6 +28,7 @@ export default async function HomePage() {
     load<AuctionPage>("/auctions?status=all_open&limit=6", 60),
   ]);
   const cfg = config.ok ? config.data : null;
+  const contacts = contactsFrom(cfg);
   const auctions = auctionPage.ok
     ? { ok: true as const, data: auctionPage.data.results as AuctionCard[] }
     : { ok: false as const };
@@ -53,7 +54,7 @@ export default async function HomePage() {
         name: "Zotdor.uz",
         url: `${LANDING_URL}/`,
         logo: `${LANDING_URL}/favicon.webp`,
-        sameAs: [CONTACTS.channel],
+        ...(contacts.channel ? { sameAs: [contacts.channel] } : {}),
       },
       {
         "@type": "WebSite",
@@ -81,7 +82,7 @@ export default async function HomePage() {
         <ContactForm regions={regions} />
         <FinalCta />
       </main>
-      <Footer />
+      <Footer contacts={contacts} />
     </>
   );
 }
