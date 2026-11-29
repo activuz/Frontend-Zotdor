@@ -1,4 +1,5 @@
 import React from 'react';
+import { SearchX } from 'lucide-react';
 
 /**
  * Placeholders shaped like the content that is coming (like YouTube or Instagram), so the page
@@ -38,6 +39,27 @@ export const CardGridSkeleton: React.FC<{ count?: number; label?: string }> = ({
         </li>
       ))}
     </ul>
+  </div>
+);
+
+/**
+ * "Nothing found" in exactly the space the loading skeleton took (same grid, same number of
+ * cards, kept invisible underneath), so the page does not jump when an empty answer arrives.
+ */
+export const CardGridEmpty: React.FC<{ count?: number; title: string; text?: string }> = ({ count = 4, title, text }) => (
+  <div className="relative">
+    <ul aria-hidden="true" className="invisible grid grid-cols-1 min-[420px]:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
+      {Array.from({ length: count }, (_, i) => (
+        <li key={i} className="flex">
+          <CardSkeleton />
+        </li>
+      ))}
+    </ul>
+    <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-line bg-surface p-6 text-center">
+      <SearchX className="h-16 w-16 text-ink-muted" aria-hidden="true" />
+      <p className="text-[17px] font-semibold text-ink">{title}</p>
+      {text && <p className="text-[15px] text-ink-muted">{text}</p>}
+    </div>
   </div>
 );
 

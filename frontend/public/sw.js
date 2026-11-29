@@ -176,6 +176,137 @@ self.addEventListener('fetch', (event) => {
   if (url.pathname.startsWith('/assets/')) event.respondWith(serveAsset(event));
 });
 
+/*
+ * Background upload of the sell wizard's files (Background Sync; docs/ARCHITECTURE.md D-14).
+ * The page keeps the files in IndexedDB (frontend/src/features/sell/uploads.ts) and asks for a
+ * "zotdor-uploads" sync. Chrome, Edge and Samsung Internet then run this even after the tab is
+ * closed, and again later if it fails. The page and this worker never send at the same time:
+ * both hold the same Web Lock while sending. Keep DB name, version and upgrade like uploads.ts.
+ */
+const UPLOAD_DB = 'zotdor-uploads';
+const UPLOAD_DB_VERSION = 2;
+const UPLOAD_LOCK = 'zotdor-upload-pump';
+
+function uploadDb() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(UPLOAD_DB, UPLOAD_DB_VERSION);
+    req.onupgradeneeded = () => {
+      const d = req.result;
+      if (!d.objectStoreNames.contains('items')) {
+        d.createObjectStore('items', { keyPath: 'id' }).createIndex('auctionId', 'auctionId');
+      }
+      if (!d.objectStoreNames.contains('config')) d.createObjectStore('config', { keyPath: 'key' });
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+function idb(d, storeName, mode, run) {
+  return new Promise((resolve, reject) => {
+    const req = run(d.transaction(storeName, mode).objectStore(storeName));
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function tellPages(auctionId) {
+  const pages = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+  pages.forEach((p) => p.postMessage({ type: 'uploads', auctionId }));
+}
+
+/** {ok, body} | {retry} | {final: message, code} */
+async function apiCall(config, path, init) {
+  let response;
+  try {
+    response = await fetch(config.apiBase + '/api/v1' + path, {
+      ...init,
+      credentials: 'include',
+      headers: { Accept: 'application/json', 'X-CSRFToken': config.csrf, ...(init.headers || {}) },
+    });
+  } catch (error) {
+    return { retry: true };
+  }
+  let body = {};
+  try {
+    body = await response.json();
+  } catch (error) {
+    body = {};
+  }
+  if (response.ok) return { ok: true, body };
+  // 404: the page creates the draft in the background and may not have got there yet.
+  if (response.status >= 500 || [404, 408, 429].includes(response.status)) return { retry: true };
+  const err = (body && body.error) || {};
+  return { final: err.message || 'Server faylni qabul qilmadi.', code: err.code || '' };
+}
+
+async function sendQueuedFiles() {
+  const d = await uploadDb();
+  const config = await idb(d, 'config', 'readonly', (s) => s.get('api'));
+  if (!config) return;
+  const sessions = new Map();
+  let needsRetry = false;
+
+  const sessionFor = async (auctionId) => {
+    if (sessions.has(auctionId)) return sessions.get(auctionId);
+    const r = await apiCall(config, '/media/capture-sessions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ auction_id: auctionId }),
+    });
+    if (r.ok) sessions.set(auctionId, r.body.id);
+    return r.ok ? r.body.id : r;
+  };
+
+  const sendOne = async (item) => {
+    const session = await sessionFor(item.auctionId);
+    if (typeof session !== 'string') return session;
+    const form = new FormData();
+    form.append('file', new File([item.blob], item.fileName, { type: item.blob.type }));
+    form.append('kind', item.kind);
+    form.append('capture_session_id', session);
+    form.append('client_meta', JSON.stringify(item.meta || {}));
+    return apiCall(config, '/auctions/' + item.auctionId + '/media', { method: 'POST', body: form });
+  };
+
+  const run = async () => {
+    for (;;) {
+      const items = await idb(d, 'items', 'readonly', (s) => s.getAll());
+      // Under the lock nobody else is sending, so "uploading" means an uploader that died.
+      const next = items
+        .filter((i) => i.state === 'queued' || i.state === 'uploading')
+        .sort((a, b) => a.createdAt - b.createdAt)[0];
+      if (!next) return;
+      await idb(d, 'items', 'readwrite', (s) => s.put({ ...next, state: 'uploading' }));
+      await tellPages(next.auctionId);
+      let result = await sendOne(next);
+      if (result.code === 'capture_session_expired') {
+        sessions.delete(next.auctionId);
+        result = await sendOne(next);
+      }
+      if (result.ok) {
+        await idb(d, 'items', 'readwrite', (s) => s.delete(next.id));
+      } else if (result.final) {
+        await idb(d, 'items', 'readwrite', (s) => s.put({ ...next, state: 'failed', error: result.final }));
+      } else {
+        await idb(d, 'items', 'readwrite', (s) => s.put({ ...next, state: 'queued' }));
+        needsRetry = true;
+      }
+      await tellPages(next.auctionId);
+      if (needsRetry) return;
+    }
+  };
+
+  if (self.navigator.locks) await self.navigator.locks.request(UPLOAD_LOCK, run);
+  else await run();
+  // Throwing makes the browser schedule the sync again later (with its own back-off).
+  if (needsRetry) throw new Error('uploads pending');
+}
+
+self.addEventListener('sync', (event) => {
+  if (event.tag === 'zotdor-uploads') event.waitUntil(sendQueuedFiles());
+});
+
 self.addEventListener('push', (event) => {
   let data = {};
   try {

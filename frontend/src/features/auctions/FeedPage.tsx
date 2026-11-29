@@ -6,21 +6,23 @@ import { useTaxonomy } from '../reference/api';
 import { useFeed, type FeedFilters } from './api';
 import { AuctionGrid } from './AuctionCard';
 import { PageError } from '../../components/ui/PageState';
-import { CardGridSkeleton } from '../../components/ui/Skeleton';
+import { CardGridEmpty, CardGridSkeleton } from '../../components/ui/Skeleton';
 import { query } from '../../api/http';
 import { LocationPrompt } from '../location/LocationPrompt';
 import { useDeviceLocation } from '../location/useDeviceLocation';
 
 /** FR-06: feed sections. Each section links to the same filters on /search. */
 export const FeedPage: React.FC = () => {
-  const { data: me } = useMe();
+  const { data: me, isPending: meLoading } = useMe();
   const { hasLocation: hasDevice } = useDeviceLocation();
   const hasLocation = Boolean(me?.district) || hasDevice;
 
   return (
     <div className="space-y-8">
-      {/* No saved point yet: ask for it (map or device), dismissible for this session. */}
-      {!hasDevice && <LocationPrompt dismissible />}
+      {/* No saved point yet: ask for it (map or device), dismissible for this session. Only once
+          we know who the user is: a logged-in user's saved point arrives with /me, and showing
+          the card before that made it flash and vanish on every visit. */}
+      {!meLoading && !hasDevice && <LocationPrompt dismissible />}
       <Directions />
       <Section title="Jonli auksionlar" filters={{ status: 'live', sort: 'ending_soon' }} empty="Hozir jonli auksion yoʻq." />
       {hasLocation && (
@@ -82,7 +84,7 @@ const Section: React.FC<{ title: string; filters: FeedFilters; empty: string }> 
       </div>
       {feed.isPending && <CardGridSkeleton count={4} />}
       {feed.isError && <PageError message={feed.error.message} onRetry={() => void feed.refetch()} />}
-      {feed.isSuccess && items.length === 0 && <p className="text-[15px] text-ink-muted">{empty}</p>}
+      {feed.isSuccess && items.length === 0 && <CardGridEmpty count={4} title={empty} />}
       {feed.isSuccess && items.length > 0 && <AuctionGrid items={items} />}
     </section>
   );

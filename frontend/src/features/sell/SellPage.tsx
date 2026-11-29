@@ -838,13 +838,29 @@ const FIX_STEP: Record<string, StepKey> = {
 const SubmitQueued: React.FC<{ auction: AuctionDetail }> = ({ auction: a }) => {
   const queryClient = useQueryClient();
   const [error, setError] = useState('');
+  const uploads = useUploads(a.id);
+  const left = uploads.filter((u) => u.state !== 'failed').length;
+  const failed = uploads.length - left;
+  // The app finishes uploads itself (WorkManager). A browser may try in the background, but a
+  // browser closed completely may not, so while files are here the page asks to stay open.
+  const message = inAppUploads()
+    ? 'Yuborilishi bilan sizga xabar beramiz. Kutish shart emas, ilovani yopishingiz mumkin.'
+    : left > 0
+      ? `Fayllar yuborilmoqda: ${left} ta qoldi. Iltimos, sahifani yopmang.`
+      : 'Fayllar yuborildi. Endi sahifani yopishingiz mumkin, natija haqida xabar beramiz.';
   return (
     <div className="max-w-xl mx-auto space-y-4 py-8 text-center">
       <Clock3 className="mx-auto w-12 h-12 text-brand" aria-hidden="true" />
       <h1 className="font-display text-[28px] text-ink">Eʼlon qayta ishlanmoqda</h1>
-      <p className="text-[17px] text-ink">
-        Yuborilishi bilan sizga xabar beramiz. Kutish shart emas, bu sahifani yopishingiz mumkin.
+      <p role="status" aria-live="polite" className="min-h-[3.25rem] text-[17px] text-ink">
+        {message}
       </p>
+      {failed > 0 && (
+        <Alert>
+          {failed} ta faylni yuborib boʻlmadi. Uni qayta yuborish yoki oʻchirish uchun “Bekor qilish va tahrirlash”ni
+          bosing.
+        </Alert>
+      )}
       <div className="flex flex-col gap-2 sm:flex-row sm:justify-center">
         <ButtonLink to="/me/auctions" variant="primary">
           Auksionlarim

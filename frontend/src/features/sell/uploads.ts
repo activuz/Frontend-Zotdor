@@ -110,16 +110,24 @@ function dropPreview(id: string) {
 
 /* ------------------------------------------------------------------ browser backend */
 
+// public/sw.js opens the same database (Background Sync): keep name, version and upgrade in step.
 const DB_NAME = 'zotdor-uploads';
+const DB_VERSION = 2;
 const STORE = 'items';
+const CONFIG = 'config'; // {key: 'api', apiBase, csrf} for the service worker
+const SYNC_TAG = 'zotdor-uploads';
+const LOCK = 'zotdor-upload-pump';
 let dbPromise: Promise<IDBDatabase> | null = null;
 
 function db(): Promise<IDBDatabase> {
   dbPromise ??= new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB_NAME, 1);
+    const req = indexedDB.open(DB_NAME, DB_VERSION);
     req.onupgradeneeded = () => {
-      const store = req.result.createObjectStore(STORE, { keyPath: 'id' });
-      store.createIndex('auctionId', 'auctionId');
+      const d = req.result;
+      if (!d.objectStoreNames.contains(STORE)) {
+        d.createObjectStore(STORE, { keyPath: 'id' }).createIndex('auctionId', 'auctionId');
+      }
+      if (!d.objectStoreNames.contains(CONFIG)) d.createObjectStore(CONFIG, { keyPath: 'key' });
     };
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error ?? new Error('IndexedDB'));
@@ -127,15 +135,57 @@ function db(): Promise<IDBDatabase> {
   return dbPromise;
 }
 
-function tx<T>(mode: IDBTransactionMode, run: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> {
+function tx<T>(
+  mode: IDBTransactionMode,
+  run: (store: IDBObjectStore) => IDBRequest<T>,
+  storeName: string = STORE,
+): Promise<T> {
   return db().then(
     (d) =>
       new Promise<T>((resolve, reject) => {
-        const req = run(d.transaction(STORE, mode).objectStore(STORE));
+        const req = run(d.transaction(storeName, mode).objectStore(storeName));
         req.onsuccess = () => resolve(req.result);
         req.onerror = () => reject(req.error ?? new Error('IndexedDB'));
       }),
   );
+}
+
+/** What the service worker needs to send files after the page is closed. */
+async function rememberApi(): Promise<void> {
+  const csrf = await currentCsrfToken();
+  await tx('readwrite', (s) => s.put({ key: 'api', apiBase: apiOrigin(), csrf }), CONFIG);
+}
+
+type SyncRegistration = ServiceWorkerRegistration & { sync?: { register(tag: string): Promise<void> } };
+
+/**
+ * Ask the browser to finish the queue even if the page is closed (Background Sync: Chrome,
+ * Edge, Samsung Internet). Elsewhere nothing happens; the page says "do not close" either way,
+ * because a browser that is closed completely may not run it.
+ */
+function askBackgroundSync(): void {
+  if (!('serviceWorker' in navigator)) return;
+  void navigator.serviceWorker.ready
+    .then((reg) => (reg as SyncRegistration).sync?.register(SYNC_TAG))
+    .catch(() => undefined);
+}
+
+/** One uploader at a time across tabs and the service worker (Web Locks). */
+function exclusive(run: () => Promise<void>): Promise<void> {
+  return 'locks' in navigator ? navigator.locks.request(LOCK, () => run()).then(() => undefined) : run();
+}
+
+/** While files are only on this device, leaving the site asks first (beforeunload). */
+let guarding = false;
+function onBeforeUnload(e: BeforeUnloadEvent) {
+  e.preventDefault();
+  e.returnValue = '';
+}
+async function updateLeaveGuard(): Promise<void> {
+  const busy = (await getAll()).some((i) => i.state !== 'failed');
+  if (busy && !guarding) window.addEventListener('beforeunload', onBeforeUnload);
+  if (!busy && guarding) window.removeEventListener('beforeunload', onBeforeUnload);
+  guarding = busy;
 }
 
 const getAll = () => tx<StoredUpload[]>('readonly', (s) => s.getAll());
@@ -164,9 +214,18 @@ async function pump(): Promise<void> {
   if (pumping) return;
   pumping = true;
   try {
+    await exclusive(pumpLocked);
+  } finally {
+    pumping = false;
+  }
+}
+
+async function pumpLocked(): Promise<void> {
+  {
     for (;;) {
+      // Under the lock nobody else is sending, so "uploading" means an uploader that died.
       const next = (await getAll())
-        .filter((i) => i.state === 'queued')
+        .filter((i) => i.state === 'queued' || i.state === 'uploading')
         .sort((a, b) => a.createdAt - b.createdAt)[0];
       if (!next) return;
       await put({ ...next, state: 'uploading' });
@@ -205,11 +264,10 @@ async function pump(): Promise<void> {
         await refresh(next.auctionId);
         window.setTimeout(() => void pump(), backoff);
         backoff = Math.min(backoff * 2, 60_000);
+        askBackgroundSync(); // and the browser retries even if the page is closed meanwhile
         return;
       }
     }
-  } finally {
-    pumping = false;
   }
 }
 
@@ -217,6 +275,8 @@ const browserBackend: Backend = {
   async enqueue(item) {
     await put(item);
     await refresh(item.auctionId);
+    await rememberApi().catch(() => undefined);
+    askBackgroundSync();
     void pump();
   },
   async list(auctionId) {
@@ -224,6 +284,7 @@ const browserBackend: Backend = {
     for (const item of all) {
       if (!previews.has(item.id) && item.kind === 'photo') previews.set(item.id, URL.createObjectURL(item.blob));
     }
+    void updateLeaveGuard().catch(() => undefined);
     return all.map(strip);
   },
   async retry(id) {
@@ -231,6 +292,8 @@ const browserBackend: Backend = {
     if (!item) return;
     await put({ ...item, state: 'queued', error: '' });
     await refresh(item.auctionId);
+    await rememberApi().catch(() => undefined);
+    askBackgroundSync();
     void pump();
   },
   async remove(id) {
@@ -240,14 +303,23 @@ const browserBackend: Backend = {
     if (item) await refresh(item.auctionId);
   },
   start() {
-    void (async () => {
-      // A page closed mid-upload left items "uploading": they go back to the queue.
-      for (const item of (await getAll()).filter((i) => i.state === 'uploading')) {
-        await put({ ...item, state: 'queued' });
-      }
-      void pump();
-    })().catch(() => undefined);
+    void updateLeaveGuard().catch(() => undefined);
+    void pump();
     window.addEventListener('online', () => void pump());
+    // The service worker sent something while this page was in the background or closed.
+    const refreshKnown = () => {
+      void updateLeaveGuard().catch(() => undefined);
+      for (const auctionId of byAuction.keys()) {
+        void refresh(auctionId).catch(() => undefined);
+        uploaded(auctionId);
+      }
+    };
+    navigator.serviceWorker?.addEventListener('message', (e: MessageEvent<{ type?: string }>) => {
+      if (e.data?.type === 'uploads') refreshKnown();
+    });
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') refreshKnown();
+    });
   },
 };
 

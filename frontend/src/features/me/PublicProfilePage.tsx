@@ -6,7 +6,7 @@ import { api } from '../../api/http';
 import type { components } from '../../api/schema';
 import { formatDate, formatRating } from '../../lib/format';
 import { PageError, PageLoading } from '../../components/ui/PageState';
-import { CardGridSkeleton } from '../../components/ui/Skeleton';
+import { CardGridEmpty, CardGridSkeleton } from '../../components/ui/Skeleton';
 import { useFeed } from '../auctions/api';
 import { AuctionGrid } from '../auctions/AuctionCard';
 import { ReportButton } from '../auctions/AuctionPage';
@@ -73,7 +73,7 @@ export const PublicProfilePage: React.FC = () => {
         </h2>
         {auctions.isPending && <CardGridSkeleton count={4} />}
         {auctions.isError && <PageError message={auctions.error.message} onRetry={() => void auctions.refetch()} />}
-        {auctions.isSuccess && items.length === 0 && <p className="text-[15px] text-ink-muted">Hozir ochiq auksion yoʻq.</p>}
+        {auctions.isSuccess && items.length === 0 && <CardGridEmpty count={4} title="Hozir ochiq auksion yoʻq" />}
         {items.length > 0 && <AuctionGrid items={items} />}
       </section>
 
