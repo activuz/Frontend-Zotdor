@@ -37,8 +37,8 @@ server {
     }
     location / {
         include /etc/nginx/snippets/headers.conf;
-        # The sell wizard needs the camera on this origin only.
-        add_header Permissions-Policy "camera=(self), microphone=(), geolocation=()" always;
+        # The sell wizard needs the camera and the microphone (video sound) on this origin only.
+        add_header Permissions-Policy "camera=(self), microphone=(self), geolocation=(self)" always;
         add_header Cache-Control "no-cache";
         try_files $uri /index.html;
     }

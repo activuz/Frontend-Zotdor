@@ -71,12 +71,33 @@ class MainActivity : ComponentActivity() {
             if (!granted) toast(R.string.location_denied)
         }
 
-    private val cameraPermission =
-        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-            mediaRequest?.let { if (granted) it.grant(arrayOf(PermissionRequest.RESOURCE_VIDEO_CAPTURE)) else it.deny() }
+    private val mediaPermission =
+        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
+            mediaRequest?.let { answerMedia(it) }
             mediaRequest = null
-            if (!granted) toast(R.string.camera_denied)
+            if (result[Manifest.permission.CAMERA] == false) {
+                toast(R.string.camera_denied)
+            } else if (result[Manifest.permission.RECORD_AUDIO] == false) {
+                toast(R.string.mic_denied)
+            }
         }
+
+    /**
+     * Grants what Android allows of what the page asked for. Without the camera nothing is
+     * granted. Without the microphone the request is refused and the page asks again for the
+     * camera alone (Camera.tsx), so the video is recorded without sound.
+     */
+    private fun answerMedia(request: PermissionRequest) {
+        val wantsAudio = PermissionRequest.RESOURCE_AUDIO_CAPTURE in request.resources
+        when {
+            !granted(Manifest.permission.CAMERA) -> request.deny()
+            wantsAudio && !granted(Manifest.permission.RECORD_AUDIO) -> request.deny()
+            wantsAudio -> request.grant(
+                arrayOf(PermissionRequest.RESOURCE_VIDEO_CAPTURE, PermissionRequest.RESOURCE_AUDIO_CAPTURE),
+            )
+            else -> request.grant(arrayOf(PermissionRequest.RESOURCE_VIDEO_CAPTURE))
+        }
+    }
 
     private val notificationPermission =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) {
@@ -285,17 +306,27 @@ class MainActivity : ComponentActivity() {
                 geoRequest = null
             }
 
-            /** getUserMedia: only the camera, only for our site (the sell wizard, BR-12). */
+            /**
+             * getUserMedia: the camera, with the microphone for video sound, only for our site
+             * (the sell wizard, BR-12). Missing Android permissions are asked for in one dialog.
+             */
             override fun onPermissionRequest(request: PermissionRequest) {
                 runOnUiThread {
                     val wantsCamera = PermissionRequest.RESOURCE_VIDEO_CAPTURE in request.resources
+                    val wantsAudio = PermissionRequest.RESOURCE_AUDIO_CAPTURE in request.resources
                     if (!isOwn(request.origin) || !wantsCamera) {
                         request.deny()
-                    } else if (granted(Manifest.permission.CAMERA)) {
-                        request.grant(arrayOf(PermissionRequest.RESOURCE_VIDEO_CAPTURE))
+                        return@runOnUiThread
+                    }
+                    val missing = listOfNotNull(
+                        Manifest.permission.CAMERA.takeUnless { granted(it) },
+                        Manifest.permission.RECORD_AUDIO.takeIf { wantsAudio && !granted(it) },
+                    )
+                    if (missing.isEmpty()) {
+                        answerMedia(request)
                     } else {
                         mediaRequest = request
-                        cameraPermission.launch(Manifest.permission.CAMERA)
+                        mediaPermission.launch(missing.toTypedArray())
                     }
                 }
             }

@@ -163,7 +163,7 @@ Ikkita alohida loyiha, ikkalasi ham shu repo'dan:
 | Domen | `web.zotdor.uz` | `panel.zotdor.uz` |
 
 - `VITE_API_URL` build vaqtida kodga yoziladi: uni o‘zgartirsangiz, **Redeploy** qiling.
-- SPA marshrutlari va xavfsizlik sarlavhalari (CSP, HSTS, kamera ruxsati faqat saytda) `frontend/vercel.json` va `panel/vercel.json` da.
+- SPA marshrutlari va xavfsizlik sarlavhalari (CSP, HSTS, kamera va mikrofon ruxsati faqat saytda) `frontend/vercel.json` va `panel/vercel.json` da.
 - CSP'da `https://api.zotdor.uz` va `https://*.nhost.run` ruxsat etilgan. API domeni o‘zgarsa, ikkala `vercel.json` ni ham yangilang.
 - Preview deploy'lar (`*.vercel.app`) sahifani ko‘rsatadi, lekin ularda login ishlamaydi (cookie boshqa saytga tegishli bo‘lib qoladi).
 

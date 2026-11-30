@@ -7,6 +7,7 @@
     <string name="retry">Qayta urinish</string>
 
     <string name="location_denied">Joylashuvga ruxsat berilmadi. Uni ilova sozlamalarida yoqishingiz mumkin.</string>
+    <string name="mic_denied">Mikrofonga ruxsat berilmadi, video ovozsiz yoziladi. Ovoz uchun ilova sozlamalarida yoqing.</string>
     <string name="camera_denied">Kameraga ruxsat berilmadi. Rasm va video olish uchun ilova sozlamalarida yoqing.</string>
     <string name="no_app_for_link">Bu havolani ochadigan ilova topilmadi.</string>
 
