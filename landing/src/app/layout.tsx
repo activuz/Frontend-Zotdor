@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { DM_Serif_Display, Inter } from "next/font/google";
 import "./globals.css";
 import { LanguageProvider } from "@/context/LanguageContext";
+import { SITE_DESCRIPTION, SITE_KEYWORDS, SITE_TITLE } from "@/lib/seo";
 
 const display = DM_Serif_Display({
   weight: "400",
@@ -11,9 +12,8 @@ const display = DM_Serif_Display({
 });
 const sans = Inter({ subsets: ["latin", "latin-ext", "cyrillic"], variable: "--font-sans", display: "swap" });
 
-const TITLE = "Zotdor.uz — chorva mollari auksioni";
-const DESCRIPTION =
-  "Chorvangizni auksionda soting: narx va vaqtni siz belgilaysiz, xaridorlar taklif beradi, gʻolibni oʻzingiz tanlaysiz. Komissiya faqat mol sotilganda, xaridor uchun bepul.";
+const TITLE = SITE_TITLE;
+const DESCRIPTION = SITE_DESCRIPTION;
 
 export const viewport: Viewport = {
   themeColor: "#eef2dc",
@@ -25,7 +25,9 @@ export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_LANDING_URL || "https://zotdor.uz"),
   title: TITLE,
   description: DESCRIPTION,
-  keywords: ["Zotdor", "chorva auksioni", "chorva bozori", "qoramol sotish", "qoʻy sotish", "buqa narxi"],
+  keywords: SITE_KEYWORDS,
+  applicationName: "Zotdor",
+  category: "shopping",
   alternates: { canonical: "/" },
   openGraph: {
     title: TITLE,

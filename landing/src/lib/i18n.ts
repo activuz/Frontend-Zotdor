@@ -7,14 +7,15 @@ export const DEFAULT_SCRIPT: Script = "latn";
 // Single source of truth: all copy is written once, in Uzbek Latin with ʻ (U+02BB) and ʼ (U+02BC).
 // **word** stays untouched in Cyrillic (brands, domains); {name} is a placeholder.
 // Every claim here must match docs/PRD.md. Numbers that admins can change come from /api/v1/config.
+// Wording (docs/DESIGN.md §5): "savdo", never "auksion"; benefits first, features second.
 const latn = {
   meta: {
     skip: "Asosiy qismga oʻtish",
   },
   nav: {
     how: "Qanday ishlaydi",
-    auctions: "Auksionlar",
-    pricing: "Narx",
+    auctions: "Savdolar",
+    pricing: "Narxi",
     faq: "Savollar",
     contact: "Aloqa",
     openSite: "Saytga kirish",
@@ -22,23 +23,23 @@ const latn = {
     switchLabel: "Kirill yozuviga oʻtish",
   },
   hero: {
-    eyebrow: "Chorva mollari auksioni",
-    title: "Chorvangizni auksionda soting",
+    eyebrow: "Onlayn mol bozori",
+    title: "Mol bozori endi choʻntagingizda",
     subtitle:
-      "Siz narx va vaqtni belgilaysiz, xaridorlar taklif beradi, oʻzingizga maʼqul taklifni esa oʻzingiz tanlaysiz. Hammasi telefoningizda, bozorga bormasdan.",
-    primary: "Auksionlarni koʻrish",
-    secondary: "Chorva sotish",
-    factCommission: "{rate} komissiya, faqat mol sotilganda",
-    factCommissionNoRate: "Komissiya faqat mol sotilganda olinadi",
-    factBuyer: "Xaridor uchun bepul",
-    factContacts: "Telefon raqamlar faqat bitimdan keyin ochiladi",
+      "Qoʻy, qoramol, echki, tovuq va boshqa hayvonlarni bozorga bormasdan soting va sotib oling. Xaridorlar narx taklif qiladi, kimga sotishni esa oʻzingiz hal qilasiz.",
+    primary: "Savdolarni koʻrish",
+    secondary: "Mol sotish",
+    factCommission: "Eʼlon berish bepul, faqat mol sotilsa {rate} komissiya",
+    factCommissionNoRate: "Eʼlon berish bepul, komissiya faqat mol sotilsa olinadi",
+    factBuyer: "Xaridor uchun mutlaqo bepul",
+    factContacts: "Raqamingiz faqat kelishgandan keyin ochiladi",
     photoAlt: "Yaylovdagi qoʻylar",
     photoAlt2: "Fermadagi sigirlar",
-    photoAlt3: "Buqa",
+    photoAlt3: "Naslli buqa",
   },
   auctions: {
-    title: "Hozir ochiq auksionlar",
-    subtitle: "Bu roʻyxat saytdagi haqiqiy auksionlardan olinadi.",
+    title: "Hozir ochiq savdolar",
+    subtitle: "Saytdagi haqiqiy eʼlonlar. Yoqqanini tanlang va narxingizni taklif qiling.",
     live: "Jonli",
     scheduled: "Tez orada",
     askingPrice: "Sotuvchi narxi",
@@ -51,26 +52,42 @@ const latn = {
     weightApprox: "~{kg} kg",
     noPhoto: "Rasm yoʻq",
     video: "Video",
-    viewAll: "Barcha auksionlar",
-    empty: "Hozir ochiq auksion yoʻq. Chorvangizni birinchi boʻlib auksionga qoʻying.",
-    emptyCta: "Auksion ochish",
-    error: "Auksionlarni hozir yuklab boʻlmadi. Ularni saytda koʻrishingiz mumkin.",
+    viewAll: "Barcha savdolar",
+    empty: "Hozir ochiq savdo yoʻq. Molingizni birinchi boʻlib savdoga qoʻying.",
+    emptyCta: "Mol sotish",
+    error: "Savdolarni hozir yuklab boʻlmadi. Ularni saytda koʻrishingiz mumkin.",
     errorCta: "Saytni ochish",
   },
-  problem: {
-    title: "Bugun chorva qanday sotiladi?",
+  animals: {
+    title: "Qoramoldan bedanagacha",
+    subtitle: "Hayvon turini tanlang va hozir ochiq savdolarni koʻring.",
+    item: "{name} savdosi",
+  },
+  compare: {
+    title: "Oddiy bozordan nimasi qulay?",
+    subtitle: "Odatdagi mol bozori bilan solishtiring.",
+    bazaar: "Mol bozorida",
+    zotdor: "Zotdorda",
     items: [
       {
-        title: "Narx bitta xaridor bilan kelishiladi",
-        text: "Mol bozorida narxni oldingizda turgan odam bilan kelishasiz. Boshqa xaridor qancha bergan boʻlardi, buni bilmaysiz.",
+        title: "Vaqt va yoʻl",
+        bazaar: "Tong sahar mol ortib yoʻlga chiqasiz, kun boʻyi turasiz. Sotilmasa, qaytarib olib kelasiz.",
+        zotdor: "Molni uyda suratga olasiz. Eʼloningizni boshqa tuman va viloyatlardagi xaridorlar ham koʻradi.",
       },
       {
-        title: "Vaqt va yoʻl xarajati",
-        text: "Molni bozorga olib borish, kun boʻyi turish, sotilmasa qaytarib olib kelish kerak.",
+        title: "Narx",
+        bazaar: "Narxni oldingizda turgan bir-ikki xaridor bilan kelishasiz. Boshqasi koʻproq berarmidi, bilmaysiz.",
+        zotdor: "Xaridorlar bir-biridan oshirib taklif beradi. Hammasini koʻrib, eng maʼqulini tanlaysiz.",
       },
       {
-        title: "Onlayn eʼlonlarga ishonch past",
-        text: "Guruhlardagi rasm eski yoki boshqa moldan boʻlishi mumkin. Sotuvchini tekshirishning imkoni yoʻq.",
+        title: "Xarajat",
+        bazaar: "Yoʻl kira, bozor joyi, vositachi — mol sotilmasa ham pul ketadi.",
+        zotdor: "Eʼlon berish bepul. Komissiya faqat mol sotilganda olinadi, xaridor esa hech narsa toʻlamaydi.",
+      },
+      {
+        title: "Ishonch",
+        bazaar: "Guruhlardagi rasm eski yoki boshqa moldan boʻlishi mumkin. Sotuvchini tekshirishning imkoni yoʻq.",
+        zotdor: "Rasm va video faqat ilova kamerasida olinadi. Har bir sotuvchining bahosi koʻrinib turadi.",
       },
     ],
   },
@@ -81,81 +98,81 @@ const latn = {
     seller: [
       {
         title: "Telegram orqali kiring",
-        text: "Telefon raqamingizni kiriting va **Telegram** botda tasdiqlang. Parol kerak emas.",
+        text: "Telefon raqamingizni kiriting va **Telegram** botda tasdiqlang. Parol eslab qolish shart emas.",
       },
       {
         title: "Molni suratga oling",
-        text: "Ilova ichidagi kamera bilan kamida 4 ta rasm va 1 ta video oling. Galereyadan yuklab boʻlmaydi, shuning uchun suratlar haqiqiy boʻladi.",
+        text: "Ilova kamerasi bilan kamida 4 ta rasm va 1 ta video oling. Xaridor molni xuddi bozordagidek koʻradi.",
       },
       {
-        title: "Narx va vaqtni belgilang",
-        text: "Soʻraladigan narxni, boshlanish vaqtini va davomiylikni tanlang: {min}dan {max}gacha.",
-        plain: "Soʻraladigan narxni, boshlanish vaqtini va auksion davomiyligini tanlang.",
+        title: "Narx va muddatni belgilang",
+        text: "Oʻzingiz xohlagan narxni yozing va savdo qancha davom etishini tanlang: {min}dan {max}gacha.",
+        plain: "Oʻzingiz xohlagan narxni yozing va savdo qancha davom etishini tanlang.",
       },
       {
-        title: "Xaridorni tanlang",
-        text: "Auksion tugagach, 48 soat ichida istalgan taklifni qabul qilasiz. Shundan keyin ikki tomonga bir-birining telefoni ochiladi.",
+        title: "Eng maʼqul xaridorni tanlang",
+        text: "Savdo tugagach, 48 soat ichida istalgan taklifni qabul qilasiz: eng qimmatini yoki eng yaqindagisini. Shundan keyin ikki tomonga bir-birining telefoni ochiladi.",
       },
     ],
     buyer: [
       {
-        title: "Auksionni toping",
-        text: "Hudud, hayvon turi, zot va narx boʻyicha qidiring yoki yaqin atrofdagi auksionlarni koʻring.",
+        title: "Kerakli molni toping",
+        text: "Hudud, hayvon turi, zot va narx boʻyicha qidiring yoki yaqin atrofdagi savdolarni koʻring.",
       },
       {
-        title: "Taklif bering",
-        text: "Taklif sotuvchi narxidan past boʻlishi mumkin, lekin uning {minPct} foizidan kam boʻlmaydi. Ismingiz boshqalarga koʻrinmaydi: siz “Xaridor #N” boʻlasiz.",
-        plain: "Taklif sotuvchi narxidan past ham boʻlishi mumkin. Ismingiz boshqalarga koʻrinmaydi: siz “Xaridor #N” boʻlasiz.",
+        title: "Narxingizni taklif qiling",
+        text: "Sotuvchi narxidan pastroq taklif ham berish mumkin, lekin uning {minPct} foizidan kam emas. Ismingiz boshqalarga koʻrinmaydi: siz “Xaridor #N” boʻlasiz.",
+        plain: "Sotuvchi narxidan pastroq taklif ham berish mumkin. Ismingiz boshqalarga koʻrinmaydi: siz “Xaridor #N” boʻlasiz.",
       },
       {
         title: "Oʻrningizni kuzating",
-        text: "Har bir xaridorda bitta faol taklif boʻladi va uni yangilash mumkin. Taklifingiz nechanchi oʻrinda ekanini koʻrib turasiz.",
+        text: "Taklifingizni istalgan payt yangilashingiz mumkin. Taklifingiz nechanchi oʻrinda ekanini koʻrib turasiz.",
       },
       {
-        title: "Sotuvchi bilan bogʻlaning",
-        text: "Sotuvchi taklifingizni qabul qilsa, uning ismi va telefoni sizga ochiladi. Molni koʻrib, savdoni yakunlaysiz.",
+        title: "Sotuvchi bilan kelishing",
+        text: "Sotuvchi taklifingizni qabul qilsa, uning ismi va telefoni sizga ochiladi. Molni oʻz koʻzingiz bilan koʻrib, savdoni yakunlaysiz.",
       },
     ],
     cta: "Hoziroq boshlash",
   },
   trust: {
-    title: "Xavfsizlik va ishonch",
+    title: "Xotirjam savdo qiling",
     items: [
       {
         title: "Faqat jonli suratlar",
-        text: "Rasm va video faqat ilova kamerasi bilan olinadi. Boshqa joydan olingan surat bilan eʼlon berib boʻlmaydi.",
+        text: "Rasm va video faqat ilova kamerasida olinadi. Galereyadan yoki internetdan olingan surat bilan eʼlon berib boʻlmaydi.",
       },
       {
         title: "Har bir eʼlon tekshiriladi",
         text: "Tavsifda telefon raqami, havola yoki haqorat yoʻqligi avtomatik tekshiriladi. Shubhali eʼlonni moderator koʻrib chiqadi.",
       },
       {
-        title: "Raqamingiz himoyalangan",
-        text: "Ism va telefon faqat bitim tuzilgandan keyin ochiladi. Auksion davomida raqamingiz hech kimga koʻrinmaydi.",
+        title: "Raqamingiz begonalarga koʻrinmaydi",
+        text: "Ism va telefon faqat bitim tuzilgandan keyin ochiladi. Savdo davomida raqamingizni hech kim koʻrmaydi.",
       },
       {
-        title: "Reyting",
+        title: "Kim bilan ishlayotganingizni bilasiz",
         text: "Bitimdan keyin tomonlar bir-birini 1–5 ball bilan baholaydi. Profilda oʻrtacha baho va bitimlar soni koʻrinadi.",
       },
       {
         title: "Shikoyat va moderatsiya",
-        text: "Shubhali auksion yoki foydalanuvchi ustidan shikoyat qilish mumkin. Moderator auksionni ham, foydalanuvchini ham bloklay oladi.",
+        text: "Shubhali eʼlon yoki foydalanuvchi ustidan shikoyat qilish mumkin. Moderator eʼlonni ham, foydalanuvchini ham bloklay oladi.",
       },
       {
-        title: "Bitim boʻlmasa, komissiya qaytadi",
+        title: "Sotilmasa, komissiya qaytadi",
         text: "Bitimdan keyin 7 kun ichida “Bitim boʻlmadi” arizasini bering. Ariza asosli boʻlsa, komissiya balansingizga qaytariladi.",
       },
     ],
   },
   pricing: {
-    title: "Narx",
-    subtitle: "Roʻyxatdan oʻtish, eʼlon joylash va taklif berish bepul.",
+    title: "Qancha turadi?",
+    subtitle: "Roʻyxatdan oʻtish, eʼlon berish va narx taklif qilish bepul. Toʻlov faqat mol sotilganda.",
     sellerTitle: "Sotuvchi",
     sellerValueNoRate: "Faqat sotilganda",
     sellerDesc: "qabul qilingan taklif summasidan, faqat mol sotilganda",
     sellerPoints: [
       "Eʼlon qilishda narxning shu ulushi balansingizda band qilinadi",
-      "Bitim boʻlmasa yoki auksion bekor qilinsa, band qilingan summa toʻliq qaytadi",
+      "Bitim boʻlmasa yoki savdo bekor qilinsa, band qilingan summa toʻliq qaytadi",
       "Yangi akkauntga komissiya uchun bonus beriladi",
       "Har bir bitimdan keyin komissiyaning bir qismi bonus hamyonga qaytadi",
       "Balans **Click** orqali toʻldiriladi",
@@ -166,7 +183,7 @@ const latn = {
     buyerValue: "Bepul",
     buyerDesc: "xaridor platformaga hech narsa toʻlamaydi",
     buyerPoints: [
-      "Taklif berish bepul",
+      "Narx taklif qilish bepul",
       "Balansni toʻldirish shart emas",
       "Mol puli sotuvchi bilan bevosita kelishiladi",
     ],
@@ -175,20 +192,24 @@ const latn = {
     title: "Koʻp beriladigan savollar",
     items: [
       {
-        q: "**Zotdor.uz** nima?",
-        a: "Chorva mollarini auksion orqali sotish va sotib olish platformasi. Har bir auksionda bitta hayvon sotiladi. Sayt **web.zotdor.uz** manzilida ishlaydi.",
+        q: "**Zotdor** nima?",
+        a: "**Zotdor** — onlayn mol bozori: qoʻy, qoramol, echki, ot, tovuq va boshqa hayvonlar savdosi. Sotuvchi molni suratga olib eʼlon beradi, xaridorlar narx taklif qiladi, sotuvchi esa eng maʼqul taklifni tanlaydi. Sayt **web.zotdor.uz** manzilida ishlaydi.",
+      },
+      {
+        q: "Bu auksionmi?",
+        a: "Yoʻq. Auksionda eng koʻp narx bergan avtomatik yutadi. **Zotdor**da esa kimga sotishni sotuvchining oʻzi hal qiladi: narxga, masofaga va xaridorning bahosiga qarab. Bu oddiy bozordagi savdolashuvning oʻzi, faqat xaridorlar koʻproq.",
+      },
+      {
+        q: "Qoʻy yoki molni onlayn qanday sotaman?",
+        a: "**web.zotdor.uz** saytida “Sotish” tugmasini bosing, molni kamida 4 ta rasm va 1 ta videoga oling, narx va savdo muddatini belgilang. Eʼlon chiqishi bilan xaridorlar narx taklif qila boshlaydi.",
       },
       {
         q: "Qanday roʻyxatdan oʻtaman?",
         a: "**web.zotdor.uz** saytida telefon raqamingizni kiriting va **Telegram** botda kontaktingizni ulashing. Faqat +998 raqamlar qabul qilinadi.",
       },
       {
-        q: "Auksion qancha davom etadi?",
-        a: "Sotuvchi {min}dan {max}gacha boʻlgan muddatni tanlaydi. Auksion darhol yoki {days} kun ichidagi istalgan vaqtda boshlanishi mumkin.",
-      },
-      {
-        q: "Eng yuqori taklif avtomatik yutadimi?",
-        a: "Yoʻq. Sotuvchi istalgan faol taklifni tanlay oladi: narxiga, masofaga va xaridorning reytingiga qarab. Tanlash uchun auksion tugagach 48 soat beriladi.",
+        q: "Savdo qancha davom etadi?",
+        a: "Sotuvchi {min}dan {max}gacha boʻlgan muddatni tanlaydi. Savdo darhol yoki {days} kun ichidagi istalgan vaqtda boshlanishi mumkin.",
       },
       {
         q: "Sotuvchining telefonini qachon koʻraman?",
@@ -196,7 +217,23 @@ const latn = {
       },
       {
         q: "Komissiya qancha va uni kim toʻlaydi?",
-        a: "Komissiyani faqat sotuvchi toʻlaydi: qabul qilingan taklif summasining {rate}. Xaridor uchun platforma bepul.",
+        a: "Komissiyani faqat sotuvchi toʻlaydi va faqat mol sotilganda: qabul qilingan taklif summasining {rate}. Xaridor uchun platforma bepul.",
+      },
+      {
+        q: "Mol puli qanday toʻlanadi?",
+        a: "Mol pulini xaridor sotuvchiga bevosita, oʻzaro kelishilgan usulda toʻlaydi. Platforma mol pulini oʻrtada ushlab turmaydi.",
+      },
+      {
+        q: "Qaysi hayvonlarni sotish va sotib olish mumkin?",
+        a: "Qoramol (buqa, sigir, buzoq), qoʻy, echki, ot, tuya, tovuq, kurka, oʻrdak, gʻoz, bedana, quyon va boshqalar. Har bir eʼlonda bitta hayvon sotiladi.",
+      },
+      {
+        q: "Qaysi viloyatlarda ishlaydi?",
+        a: "Butun Oʻzbekiston boʻylab. Qidiruvda viloyat va tumanni tanlab, oʻzingizga yaqin savdolarni topasiz.",
+      },
+      {
+        q: "Telefonga dastur oʻrnatish kerakmi?",
+        a: "Shart emas: **web.zotdor.uz** telefon brauzerida ishlaydi. Uni bosh ekranga qoʻshib, oddiy ilovadek ochish mumkin.",
       },
       {
         q: "Nega rasmni galereyadan yuklab boʻlmaydi?",
@@ -206,16 +243,12 @@ const latn = {
         q: "Bitim amalga oshmasa nima boʻladi?",
         a: "Sotuvchi bitimdan keyin 7 kun ichida “Bitim boʻlmadi” arizasini beradi. Moderator arizani asosli deb topsa, komissiya balansga qaytariladi.",
       },
-      {
-        q: "Qaysi hayvonlarni sotish mumkin?",
-        a: "Qoramol, qoʻy, echki, ot va boshqa chorva mollari. Toʻliq roʻyxatni saytdagi qidiruvda koʻrasiz.",
-      },
     ],
   },
   contact: {
     title: "Ariza qoldiring",
     subtitle:
-      "Savolingiz bormi yoki chorvangizni auksionga qoʻyishda yordam kerakmi? Raqamingizni qoldiring, siz bilan oʻzimiz bogʻlanamiz.",
+      "Savolingiz bormi yoki molingizni savdoga qoʻyishda yordam kerakmi? Raqamingizni qoldiring, siz bilan oʻzimiz bogʻlanamiz.",
     name: "Ismingiz",
     namePlaceholder: "Masalan: Anvar",
     phone: "Telefon raqamingiz",
@@ -225,7 +258,7 @@ const latn = {
     role: "Siz kimsiz?",
     roles: { seller: "Sotuvchiman", buyer: "Xaridorman", both: "Ikkalasi ham" },
     message: "Xabar (ixtiyoriy)",
-    messagePlaceholder: "Masalan: 3 ta buqam bor, auksionni qanday ochaman?",
+    messagePlaceholder: "Masalan: 3 ta buqam bor, ularni qanday sotaman?",
     submit: "Arizani yuborish",
     submitting: "Yuborilmoqda…",
     nameError: "Ismingizni kiriting (kamida 2 ta harf).",
@@ -236,15 +269,15 @@ const latn = {
     privacyLink: "Maxfiylik siyosati",
     successTitle: "Rahmat, {name}!",
     successText:
-      "Arizangiz qabul qilindi, tez orada siz bilan bogʻlanamiz. Hozirning oʻzida saytga kirib, auksionlarni koʻrishingiz mumkin.",
+      "Arizangiz qabul qilindi, tez orada siz bilan bogʻlanamiz. Hozirning oʻzida saytga kirib, savdolarni koʻrishingiz mumkin.",
     again: "Yana ariza qoldirish",
   },
   finalCta: {
-    title: "Birinchi auksioningizni bugun oching",
-    text: "Roʻyxatdan oʻtish uchun telefon raqami va **Telegram** kifoya.",
+    title: "Molingizni bugun savdoga qoʻying",
+    text: "Bozorga borish shart emas. Roʻyxatdan oʻtish uchun telefon raqami va **Telegram** kifoya.",
   },
   footer: {
-    tagline: "Chorva mollari auksioni",
+    tagline: "Onlayn mol bozori: qoʻy, qoramol, echki, tovuq va boshqa hayvonlar savdosi",
     site: "Sayt",
     channel: "**Telegram** kanal",
     bot: "**Telegram** bot",

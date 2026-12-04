@@ -9,6 +9,8 @@ type S = components["schemas"];
 export type AuctionCard = S["AuctionList"];
 export type Region = S["Region"];
 export type PublicConfig = S["PublicConfig"];
+export type Taxonomy = S["Taxonomy"];
+export type AnimalType = S["AnimalType"];
 export type LeadIn = S["LeadInRequest"];
 export type LeadCreated = S["LeadCreated"];
 
