@@ -33,7 +33,8 @@ export const AuctionCard: React.FC<{ auction: AuctionList; to?: string }> = ({ a
       onFocus={start}
       onBlur={stop}
     >
-      <div className="relative aspect-[4/3] bg-page">
+      {/* overflow-hidden: without it a tall photo stretches the 4:3 box (aspect-ratio min-height). */}
+      <div className="relative aspect-[4/3] overflow-hidden bg-page">
         {a.cover ? (
           <img
             src={mediaUrl(a.cover.thumb_url || a.cover.url)}

@@ -26,15 +26,80 @@ function pickVideoType(): string {
 
 const isTouchDevice = () => window.matchMedia('(pointer: coarse)').matches;
 
+/**
+ * The viewfinder is a 4:3 box with `object-cover`: it shows the middle of the camera frame. Photos,
+ * posters and videos are cut to that same middle, so the listing shows exactly what the seller framed
+ * (a phone camera gives a tall frame; stored whole, it was letterboxed in the gallery).
+ */
+const FRAME_RATIO = 4 / 3;
+
+/** The part of a w×h frame that the 4:3 viewfinder shows, centred like `object-cover`. */
+function cropRect(w: number, h: number): { sx: number; sy: number; sw: number; sh: number } {
+  if (w / h > FRAME_RATIO) {
+    const sw = Math.round(h * FRAME_RATIO);
+    return { sx: Math.round((w - sw) / 2), sy: 0, sw, sh: h };
+  }
+  const sh = Math.round(w / FRAME_RATIO);
+  return { sx: 0, sy: Math.round((h - sh) / 2), sw: w, sh };
+}
+
+/** Video encoders want even sides. */
+const even = (n: number) => Math.max(2, Math.round(n / 2) * 2);
+
+/** A canvas with what the viewfinder shows now, at most `maxWidth` wide. */
+function drawFrame(video: HTMLVideoElement, maxWidth = Infinity): HTMLCanvasElement {
+  const { sx, sy, sw, sh } = cropRect(video.videoWidth, video.videoHeight);
+  const scale = Math.min(1, maxWidth / sw);
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(sw * scale);
+  canvas.height = Math.round(sh * scale);
+  canvas.getContext('2d')?.drawImage(video, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
+  return canvas;
+}
+
 /** A small JPEG of what the camera shows now (a video's poster), or null. */
 function grabFrame(video: HTMLVideoElement | null): Promise<Blob | null> {
   if (!video || !video.videoWidth) return Promise.resolve(null);
-  const scale = Math.min(1, 480 / video.videoWidth);
-  const canvas = document.createElement('canvas');
-  canvas.width = Math.round(video.videoWidth * scale);
-  canvas.height = Math.round(video.videoHeight * scale);
-  canvas.getContext('2d')?.drawImage(video, 0, 0, canvas.width, canvas.height);
+  const canvas = drawFrame(video, 480);
   return new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.8));
+}
+
+/**
+ * The stream to record: the viewfinder's 4:3 part, drawn on a canvas every frame, with the camera's
+ * sound. Where canvas capture is missing (old browsers) the whole camera frame is recorded instead.
+ * `release` stops the drawing; the microphone track belongs to the camera and stays on.
+ */
+function viewfinderStream(
+  video: HTMLVideoElement | null,
+  camera: MediaStream,
+): { stream: MediaStream; release: () => void } {
+  const canvas = document.createElement('canvas');
+  const ctx = canvas.getContext('2d');
+  if (!video || !video.videoWidth || !ctx || typeof canvas.captureStream !== 'function') {
+    return { stream: camera, release: () => undefined };
+  }
+  // 1280 px wide at most: phone encoders keep up in real time.
+  const first = cropRect(video.videoWidth, video.videoHeight);
+  const scale = Math.min(1, 1280 / first.sw);
+  canvas.width = even(first.sw * scale);
+  canvas.height = even(canvas.width / FRAME_RATIO);
+  let frame = 0;
+  const draw = () => {
+    // Cropped again every frame: the frame size changes if the phone is turned while recording.
+    const { sx, sy, sw, sh } = cropRect(video.videoWidth, video.videoHeight);
+    ctx.drawImage(video, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
+    frame = requestAnimationFrame(draw);
+  };
+  draw();
+  const stream = canvas.captureStream(30);
+  camera.getAudioTracks().forEach((t) => stream.addTrack(t));
+  return {
+    stream,
+    release: () => {
+      cancelAnimationFrame(frame);
+      stream.getVideoTracks().forEach((t) => t.stop());
+    },
+  };
 }
 
 /**
@@ -186,10 +251,7 @@ const LiveCamera: React.FC<{
   const takePhoto = () => {
     const video = videoRef.current;
     if (!video || !video.videoWidth) return;
-    const canvas = document.createElement('canvas');
-    canvas.width = video.videoWidth;
-    canvas.height = video.videoHeight;
-    canvas.getContext('2d')?.drawImage(video, 0, 0);
+    const canvas = drawFrame(video);
     // Feedback at the very moment of the shot, like a phone camera: a short flash and buzz.
     // The tile itself follows a moment later (JPEG encoding), without waiting for storage.
     setFlash(true);
@@ -210,10 +272,12 @@ const LiveCamera: React.FC<{
       return;
     }
     const type = pickVideoType();
+    const source = viewfinderStream(videoRef.current, stream);
     let recorder: MediaRecorder;
     try {
-      recorder = type ? new MediaRecorder(stream, { mimeType: type }) : new MediaRecorder(stream);
+      recorder = type ? new MediaRecorder(source.stream, { mimeType: type }) : new MediaRecorder(source.stream);
     } catch {
+      source.release();
       setCamError('unsupported');
       return;
     }
@@ -233,6 +297,7 @@ const LiveCamera: React.FC<{
     recorder.ondataavailable = (e) => e.data.size > 0 && chunks.push(e.data);
     recorder.onstop = () => {
       window.clearInterval(timer);
+      source.release();
       setRecording(0);
       const durationMs = Date.now() - startedAt;
       // Checked here, with the server's limit: a too-short video is never sent only to be refused.

@@ -35,7 +35,7 @@ const Card: React.FC<{ a: AuctionCard }> = ({ a }) => {
         onFocus={start}
         onBlur={stop}
       >
-        <div className="relative aspect-[4/3] bg-brand-soft">
+        <div className="relative aspect-[4/3] overflow-hidden bg-brand-soft">
           {a.cover ? (
             // eslint-disable-next-line @next/next/no-img-element -- thumbnails are already resized by the API
             <img
