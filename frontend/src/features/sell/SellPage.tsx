@@ -127,14 +127,14 @@ export const SellStartPage: React.FC = () => {
 
   return (
     <div className="max-w-xl mx-auto space-y-4">
-      <h1 className="font-display text-[28px] text-ink">Auksion ochish</h1>
+      <h1 className="font-display text-[28px] text-ink">Mol sotish</h1>
       <p className="text-[15px] text-ink-muted">
         Molingiz haqida maʼlumot kiritasiz, vaqtni belgilaysiz va telefon kamerasi bilan rasm hamda video olasiz.
         Xaridorlar taklif beradi, gʻolibni oʻzingiz tanlaysiz.
       </p>
       {wallet.data?.has_debt && (
         <Alert>
-          Qarzni yoping: {formatSom(-wallet.data.main_balance)}. Shundan keyin yangi auksion ocha olasiz.{' '}
+          Qarzni yoping: {formatSom(-wallet.data.main_balance)}. Shundan keyin yangi savdo ocha olasiz.{' '}
           <Link to="/wallet" className="font-semibold underline">
             Hamyonga oʻtish
           </Link>
@@ -150,7 +150,7 @@ export const SellStartPage: React.FC = () => {
           navigate(`/sell/${id}`);
         }}
       >
-        Yangi auksion boshlash
+        Yangi savdo boshlash
       </Button>
 
       {mine.isPending && <ListSkeleton rows={2} />}
@@ -211,7 +211,7 @@ export const SellWizardPage: React.FC = () => {
   }
   if (!a.is_owner) return <EmptyState title="Bu qoralama sizniki emas" />;
   if (a.status !== 'draft' && a.status !== 'rejected')
-    return <EmptyState title="Auksion allaqachon yuborilgan" action={{ to: `/a/${a.id}`, label: 'Auksionni ochish' }} />;
+    return <EmptyState title="Savdo allaqachon yuborilgan" action={{ to: `/a/${a.id}`, label: 'Savdoni ochish' }} />;
   if (sync.submitting || a.owner?.submit_requested_at) return <SubmitQueued auction={a} />;
 
   return <Wizard key={a.id} auction={a} config={config.data} />;
@@ -230,7 +230,7 @@ const Wizard: React.FC<{ auction: AuctionDetail; config: PublicConfig }> = ({ au
 
   return (
     <div className="max-w-xl mx-auto space-y-5">
-      <h1 className="font-display text-[28px] text-ink">Auksion ochish</h1>
+      <h1 className="font-display text-[28px] text-ink">Mol sotish</h1>
       {auction.status === 'rejected' && <Rejected auction={auction} onFix={go} />}
       <ol className="grid grid-cols-4 gap-1" aria-label="Bosqichlar">
         {STEPS.map((s, i) => (
@@ -919,7 +919,7 @@ const SubmitQueued: React.FC<{ auction: AuctionDetail }> = ({ auction: a }) => {
       )}
       <div className="flex flex-col gap-2 sm:flex-row sm:justify-center">
         <ButtonLink to="/me/auctions" variant="primary">
-          Auksionlarim
+          Savdolarim
         </ButtonLink>
         <ButtonLink to="/">Bosh sahifa</ButtonLink>
       </div>

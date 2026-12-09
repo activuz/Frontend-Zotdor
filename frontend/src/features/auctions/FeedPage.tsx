@@ -24,17 +24,17 @@ export const FeedPage: React.FC = () => {
           the card before that made it flash and vanish on every visit. */}
       {!meLoading && !hasDevice && <LocationPrompt dismissible />}
       <Directions />
-      <Section title="Jonli auksionlar" filters={{ status: 'live', sort: 'ending_soon' }} empty="Hozir jonli auksion yoʻq." />
+      <Section title="Jonli savdolar" filters={{ status: 'live', sort: 'ending_soon' }} empty="Hozir jonli savdo yoʻq." />
       {hasLocation && (
         <div className="space-y-2">
-          <Section title="Yaqin atrofda" filters={{ sort: 'nearest' }} empty="Yaqin atrofda auksion topilmadi." />
+          <Section title="Yaqin atrofda" filters={{ sort: 'nearest' }} empty="Yaqin atrofda savdo topilmadi." />
           {hasDevice && <LocationPrompt compact />}
         </div>
       )}
       <Section
         title="Tez orada boshlanadi"
         filters={{ status: 'scheduled', sort: 'ending_soon' }}
-        empty="Rejalashtirilgan auksion yoʻq."
+        empty="Rejalashtirilgan savdo yoʻq."
       />
       <SellPrompt />
     </div>
@@ -102,7 +102,7 @@ const SellPrompt: React.FC = () => (
       to="/sell"
       className="inline-flex items-center justify-center min-h-touch px-5 rounded-xl border border-line bg-page text-[15px] font-semibold text-ink"
     >
-      Auksion ochish
+      Mol sotish
     </Link>
   </section>
 );

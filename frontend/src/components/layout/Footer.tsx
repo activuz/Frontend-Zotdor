@@ -6,12 +6,12 @@ import { ReportProblemButton } from '../../features/feedback/ReportProblem';
 export const Footer: React.FC = () => (
   <footer className="hidden md:block border-t border-line mt-12">
     <div className="max-w-[1200px] mx-auto px-6 py-6 flex flex-wrap items-center justify-between gap-3 text-[15px] text-ink-muted">
-      <p>© {new Date().getFullYear()} Zotdor.uz — chorva auksioni</p>
+      <p>© {new Date().getFullYear()} Zotdor.uz — onlayn mol bozori</p>
       <nav aria-label="Pastki havolalar">
         <ul className="flex flex-wrap gap-x-4 gap-y-1">
           <li>
             <Link to="/search" className="hover:text-ink">
-              Auksionlar
+              Savdolar
             </Link>
           </li>
           <li>

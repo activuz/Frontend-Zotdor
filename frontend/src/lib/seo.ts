@@ -13,7 +13,7 @@ const SITE_URL = (import.meta.env.VITE_SITE_URL || window.location.origin).repla
 /** Social preview image, rendered by the landing (landing/src/app/opengraph-image.tsx). */
 export const DEFAULT_IMAGE = 'https://zotdor.uz/opengraph-image';
 export const DEFAULT_DESCRIPTION =
-  'Qoramol, qoʻy, echki va otlarni auksion orqali soting va sotib oling. Jonli auksionlar, faqat kamerada olingan suratlar, xaridor uchun bepul.';
+  'Onlayn mol bozori: qoʻy, qoramol, echki, ot, tovuq va boshqa hayvonlarni bozorga bormasdan soting va sotib oling. Xaridorlar narx taklif qiladi, sotuvchi eng maʼqulini tanlaydi. Xaridor uchun bepul.';
 
 export interface SeoInput {
   title: string;
@@ -101,13 +101,13 @@ export function useSeo(input: SeoInput | null) {
 const STATIC: { match: (p: string) => boolean; seo: SeoInput }[] = [
   {
     match: (p) => p === '/',
-    seo: { title: 'Chorva mollari auksioni', path: '/' },
+    seo: { title: 'Onlayn mol bozori: qoʻy, mol, echki, tovuq savdosi', path: '/' },
   },
   {
     match: (p) => p === '/search',
     seo: {
-      title: 'Chorva qidirish',
-      description: 'Hudud, hayvon turi, zot va narx boʻyicha chorva auksionlarini qidiring: qoramol, qoʻy, echki, ot.',
+      title: 'Qoʻy, mol, tovuq qidirish',
+      description: 'Hudud, hayvon turi, zot va narx boʻyicha mol savdolarini qidiring: qoramol, qoʻy, echki, ot, tovuq, bedana va boshqalar.',
       path: '/search',
     },
   },
@@ -115,12 +115,12 @@ const STATIC: { match: (p: string) => boolean; seo: SeoInput }[] = [
     match: (p) => p === '/login',
     seo: {
       title: 'Kirish',
-      description: 'Zotdor.uz ga telefon raqami va Telegram orqali kiring. Parol kerak emas. Auksion oching yoki taklif bering.',
+      description: 'Zotdor.uz ga telefon raqami va Telegram orqali kiring. Parol kerak emas. Molingizni soting yoki narx taklif qiling.',
       path: '/login',
     },
   },
   { match: (p) => p === '/sell' || p.startsWith('/sell/'), seo: { title: 'Chorva sotish', noindex: true } },
-  { match: (p) => p === '/me/auctions', seo: { title: 'Mening auksionlarim', noindex: true } },
+  { match: (p) => p === '/me/auctions', seo: { title: 'Savdolarim', noindex: true } },
   { match: (p) => p === '/me/bids', seo: { title: 'Takliflarim', noindex: true } },
   { match: (p) => p === '/me/deals', seo: { title: 'Bitimlarim', noindex: true } },
   { match: (p) => p === '/me/saved', seo: { title: 'Saqlanganlar', noindex: true } },

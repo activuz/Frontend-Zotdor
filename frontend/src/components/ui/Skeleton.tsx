@@ -93,7 +93,7 @@ export const ListSkeleton: React.FC<{ rows?: number; label?: string }> = ({ rows
 /** The auction page: gallery, title and facts, the bid panel beside it on wide screens. */
 export const AuctionSkeleton: React.FC = () => (
   <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-6">
-    <Status label="Auksion yuklanmoqda" />
+    <Status label="Savdo yuklanmoqda" />
     <div className="space-y-5 min-w-0">
       <Skeleton className="aspect-[4/3] w-full rounded-2xl" />
       <div className="space-y-3">

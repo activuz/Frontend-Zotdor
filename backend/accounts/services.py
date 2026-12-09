@@ -209,7 +209,7 @@ def complete_login(request_id: uuid.UUID, poll_secret: str | None) -> LoginStatu
             user,
             "bonus_granted",
             f"Sizga {amount} soʻm bonus berildi",
-            "Bonus auksion komissiyasiga ishlatiladi. "
+            "Bonus savdo komissiyasiga ishlatiladi. "
             "Har bir bitimdan keyin komissiyaning bir qismi yana bonus hamyonga qaytadi.",
             "/wallet",
         )

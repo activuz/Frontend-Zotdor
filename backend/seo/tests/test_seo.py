@@ -9,7 +9,7 @@ from django.utils import timezone
 
 from accounts.models import User
 from auctions.models import Auction, Status
-from reference.models import Region
+from reference.models import AnimalType, Region
 
 pytestmark = pytest.mark.django_db
 
@@ -63,6 +63,16 @@ def test_share_page_has_escaped_open_graph_tags() -> None:
     assert f'<meta property="og:url" content="https://web.zotdor.uz/a/{a.id}">' in html
     assert "Surxondaryo viloyati. Sotuvchi narxi 25 000 000 soʻm" in html
     assert "<b>" not in html and "&lt;b&gt;" in html
+
+
+def test_share_description_starts_with_animal_savdosi() -> None:
+    # People search "qoʻy savdosi", "zotdor qoʻy": the animal goes first, then the place.
+    kind, _ = AnimalType.objects.get_or_create(slug="qoy", defaults={"name": "Qoʻy"})
+    region = Region.objects.create(name="Jizzax viloyati")
+    a = _auction(Status.LIVE, animal_type=kind, region=region, asking_price=3_000_000)
+    html = Client().get(f"/api/seo/a/{a.id}").content.decode()
+    assert f"{kind.name} savdosi. Jizzax viloyati. Sotuvchi narxi 3 000 000 soʻm" in html
+    assert "auksion" not in html.lower()
 
 
 def test_share_page_hides_non_public_auctions() -> None:

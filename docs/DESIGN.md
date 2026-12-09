@@ -57,6 +57,8 @@ Taklif ranglari kontrast tekshiruvidan (WCAG AA) keyin yakunlanadi. Rang hech qa
 - Foydalanuvchiga "siz" deb murojaat qilinadi. Gaplar qisqa va to‘g‘ridan-to‘g‘ri bo‘ladi.
 - Tugma matni fe'l bilan boshlanadi va natijani aytadi: "Taklif berish", "Xaridorni tanlash", "Balansni to‘ldirish". "Yuborish" yoki "OK" kabi umumiy so‘zlar ishlatilmaydi.
 - Xato matni nima bo‘lganini va nima qilish kerakligini aytadi: "Taklif kamida 12 500 000 so‘m bo‘lishi kerak."
+- **Atamalar (2026-12-04).** Foydalanuvchi ko‘radigan matnda (sayt, landing, bildirishnoma, xato, Android, havola ko‘rinishi) "auksion" so‘zi ishlatilmaydi. Bizda eng yuqori taklif avtomatik yutmaydi, xaridorni sotuvchi tanlaydi, shuning uchun bu oddiy bozordagi savdolashuvga yaqin. Shu sababli "savdo" so‘zi ishlatiladi: "Jonli savdolar", "Savdolarim", "Savdongiz boshlandi", "Savdo topilmadi". Sotish tugmasi — "Mol sotish". "Taklif", "bitim", "xaridor", "e'lon" o‘zgarmaydi. "Auksion" faqat landing FAQ'dagi "Bu auksionmi?" savolida qoladi: u farqni tushuntiradi va shu so‘z bilan qidirganlarni ham olib keladi. Kod, API, model va URL nomlari (`auction`, `/a/:id`, `/me/auctions`) hamda xodimlar paneli o‘zgarmaydi.
+- **Marketing matni foydadan boshlanadi.** Avval foydalanuvchi nimaga ega bo‘lishi aytiladi ("Bozorga bormasdan sotasiz"), keyin buning qanday ishlashi ("Kamera bilan 4 ta rasm"). Taqqoslash har doim oddiy mol bozori bilan qilinadi, chunki foydalanuvchi shuni biladi.
 - **Taqiqlanadi:**
   - tekshirilmagan da'volar: "Davlat tomonidan sertifikatlangan", "24/7 operator", "100% xavfsiz";
   - soxta raqamlar: "10 000+ foydalanuvchi";

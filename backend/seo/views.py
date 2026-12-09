@@ -36,8 +36,9 @@ STATIC_PAGES = [
 ]
 SITE_NAME = "Zotdor.uz"
 DEFAULT_DESCRIPTION = (
-    "Qoramol, qoʻy, echki va otlarni auksion orqali soting va sotib oling. "
-    "Jonli auksionlar, faqat kamerada olingan suratlar, xaridor uchun bepul."
+    "Onlayn mol bozori: qoʻy, qoramol, echki, ot, tovuq va boshqa hayvonlarni bozorga bormasdan "
+    "soting va sotib oling. Xaridorlar narx taklif qiladi, sotuvchi eng maʼqulini tanlaydi. "
+    "Xaridor uchun bepul."
 )
 
 
@@ -103,8 +104,11 @@ def _som(amount: int) -> str:
 
 
 def auction_description(a: Auction) -> str:
+    # "Qoʻy savdosi" first: people search for the animal, then the place (docs/SEO.md).
+    kind = f"{a.animal_type.name} savdosi" if a.animal_type else ""
     place = ", ".join(x.name for x in (a.district, a.region) if x)
-    parts = [p for p in (place, f"Sotuvchi narxi {_som(a.asking_price)}" if a.asking_price else "") if p]
+    price = f"Sotuvchi narxi {_som(a.asking_price)}" if a.asking_price else ""
+    parts = [p for p in (kind, place, price) if p]
     head = ". ".join(parts)
     text = " ".join((a.description or "").split())
     full = f"{head}. {text}" if head and text else head or text or DEFAULT_DESCRIPTION
@@ -159,20 +163,20 @@ def _page(*, title: str, description: str, url: str, image: str, status: int = 2
 @require_GET
 def auction_share(request: HttpRequest, auction_id: uuid.UUID) -> HttpResponse:
     a = (
-        Auction.objects.select_related("region", "district")
+        Auction.objects.select_related("region", "district", "animal_type")
         .filter(id=auction_id, status__in=[s.value for s in (*OPEN_STATUSES, *FINISHED_STATUSES)])
         .first()
     )
     if a is None:
         return _page(
-            title=f"Auksion topilmadi — {SITE_NAME}",
+            title=f"Savdo topilmadi — {SITE_NAME}",
             description=DEFAULT_DESCRIPTION,
             url=_site() + "/",
             image="",
             status=404,
         )
     return _page(
-        title=f"{a.title or 'Chorva auksioni'} — {SITE_NAME}",
+        title=f"{a.title or 'Mol savdosi'} — {SITE_NAME}",
         description=auction_description(a),
         url=f"{_site()}/a/{a.id}",
         image=_cover_url(request, a),

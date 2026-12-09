@@ -70,7 +70,7 @@ Zotdor — chorva mollarini **faqat auksion shaklida** sotish platformasi. Sotuv
 - **BR-32** Tanlash oynasida sotuvchi har bir xaridorning summasi, masofasi, reytingi va bitimlar sonini ko‘radi. Ism va telefon ko‘rinmaydi.
 - **BR-33** Taklif qabul qilinganda bitim yaratiladi, komissiya yechiladi va **shundan keyingina** ikki tomonga bir-birining ismi va telefoni ochiladi.
 - **BR-33a** Belgilangan nuqta (BR-11a) begonalarga faqat taxminiy hudud sifatida ko‘rsatiladi: ~1 km katak markazi va 1,5 km radiusli doira. Aniq nuqta bitim yaratilgandan keyin telefon bilan birga faqat ikki tomonga ochiladi. *(2026-11-25)*
-- **BR-35** Sotuvchi jonli auksionda ham faol taklifni qabul qila oladi, lekin **auksion boshlanganidan kamida 10 daqiqa o‘tgach**. Bunda auksion darhol `sold` holatiga o‘tadi va boshqa xaridorlarga "Auksion muddatidan oldin yakunlandi" xabari boradi. Komissiya va kontaktlarni ochish BR-33 bo‘yicha amalga oshadi.
+- **BR-35** Sotuvchi jonli auksionda ham faol taklifni qabul qila oladi, lekin **auksion boshlanganidan kamida 10 daqiqa o‘tgach**. Bunda auksion darhol `sold` holatiga o‘tadi va boshqa xaridorlarga "Savdo muddatidan oldin yakunlandi" xabari boradi. Komissiya va kontaktlarni ochish BR-33 bo‘yicha amalga oshadi.
 - **BR-34** Sotuvchi bitim yaratilganidan keyin 7 kun ichida "bitim bo‘lmadi" arizasini bera oladi. Moderator ariza asosli deb topsa, komissiya balansga qaytariladi. *(A-09)*
 
 ### Pul

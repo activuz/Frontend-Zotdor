@@ -69,7 +69,7 @@ export const PushPrompt: React.FC = () => {
             Bildirishnomalarni yoqasizmi?
           </p>
           <p className="text-[13px] text-ink-muted">
-            Taklifingizdan oʻzib ketishsa, auksion boshlansa yoki bitim tuzilsa, darhol xabar beramiz.
+            Taklifingizdan oʻzib ketishsa, savdo boshlansa yoki bitim tuzilsa, darhol xabar beramiz.
           </p>
         </div>
       </div>

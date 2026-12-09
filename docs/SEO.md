@@ -7,7 +7,7 @@ Bu hujjat ikki qismdan iborat. Birinchisi — kodda nima qilingani: qaysi fayl n
 | Manzil | Nima | Qidiruvda |
 |---|---|---|
 | `https://zotdor.uz` | Landing (`landing/`, Next.js) — platformani tanishtiradi | ✅ indekslanadi |
-| `https://web.zotdor.uz` | Asosiy sayt (`frontend/`, SPA) — auksionlar, qidiruv | ✅ bosh sahifa, qidiruv va har bir auksion |
+| `https://web.zotdor.uz` | Asosiy sayt (`frontend/`, SPA) — savdolar, qidiruv | ✅ bosh sahifa, qidiruv va har bir savdo |
 | `https://panel.zotdor.uz` | Xodimlar paneli | ❌ `noindex`, `robots.txt` da `Disallow: /` |
 | `https://api.zotdor.uz` | API | ❌ `robots.txt` da `Disallow: /` |
 
@@ -17,10 +17,10 @@ Bu hujjat ikki qismdan iborat. Birinchisi — kodda nima qilingani: qaysi fayl n
 
 | Sahifa | `<title>` | Indeks |
 |---|---|---|
-| `zotdor.uz/` | Zotdor.uz — chorva mollari auksioni | ✅ |
-| `web.zotdor.uz/` | Chorva mollari auksioni — Zotdor.uz | ✅ |
-| `/search` | Chorva qidirish — Zotdor.uz | ✅ |
-| `/a/:id` | `<auksion sarlavhasi> — Zotdor.uz`, tavsif: joy, sotuvchi narxi, holat, tavsifning boshi | ✅ ochiq va tugagan auksionlar; qoralama va moderatsiyadagilar ❌ |
+| `zotdor.uz/` | Zotdor — qoʻy, mol, echki, tovuq savdosi \| Onlayn mol bozori | ✅ |
+| `web.zotdor.uz/` | Onlayn mol bozori: qoʻy, mol, echki, tovuq savdosi — Zotdor.uz | ✅ |
+| `/search` | Qoʻy, mol, tovuq qidirish — Zotdor.uz | ✅ |
+| `/a/:id` | `<sarlavha yoki "<hayvon> savdosi"> — Zotdor.uz`, tavsif: "<hayvon> savdosi", joy, sotuvchi narxi, holat, tavsifning boshi | ✅ ochiq va tugagan savdolar; qoralama va moderatsiyadagilar ❌ |
 | `/u/:id` | `<ism> — sotuvchi — Zotdor.uz`, tavsif: baho va bitimlar soni | ✅ |
 | `/login` | Kirish — Zotdor.uz | ✅ |
 | `/terms`, `/privacy`, `/offer` | Foydalanish shartlari / Maxfiylik siyosati / Ommaviy oferta — Zotdor.uz | ✅ |
@@ -29,14 +29,25 @@ Bu hujjat ikki qismdan iborat. Birinchisi — kodda nima qilingani: qaysi fayl n
 Matnlar shu yerda yoziladi:
 
 - `frontend/src/lib/seo.ts` — `useSeo()` va statik sahifalar ro‘yxati (`STATIC`). Yangi ochiq sahifa qo‘shilsa, shu ro‘yxatga qo‘shing.
-- `frontend/src/features/auctions/seo.ts` — auksion sahifasining sarlavhasi, tavsifi, rasmi va `Product` JSON-LD.
+- `frontend/src/features/auctions/seo.ts` — savdo sahifasining sarlavhasi, tavsifi, rasmi va `Product` JSON-LD.
 - `frontend/index.html` — JS ishlamaguncha ko‘rinadigan standart teglar.
-- `landing/src/app/layout.tsx` — landing'ning title, description, Open Graph.
+- `landing/src/lib/seo.ts` — landing'ning title, description, kalit iboralar va ulashish rasmidagi matn (`layout.tsx` va `opengraph-image.tsx` shu yerdan oladi).
+- `backend/seo/views.py` — `DEFAULT_DESCRIPTION` va bot uchun savdo havolasi tavsifi (`auction_description`).
+
+### Kalit iboralar (2026-12-04)
+
+Odamlar "zotdor qoʻy", "mol bozori", "qoʻy savdosi", "buqa narxi" deb qidiradi. Shuning uchun:
+
+- Sarlavha va tavsifda brend hayvon nomlari va "savdo" soʻzi bilan yonma-yon turadi: *Zotdor — qoʻy, mol, echki, tovuq savdosi*. "Auksion" ishlatilmaydi (DESIGN.md §5).
+- Landing'dagi "Qoramoldan bedanagacha" bloki (`AnimalsSection`) har bir hayvon turi uchun "<hayvon> savdosi" havolasini chiqaradi va u `web.zotdor.uz/search?animal_type=<id>` ga olib boradi. Roʻyxat `GET /api/v1/reference/taxonomy` dan olinadi, API ishlamasa blok koʻrinmaydi.
+- Savdo sahifasi va uning bot uchun koʻrinishi tavsifni "<hayvon> savdosi" bilan boshlaydi.
+- FAQ qidiruv soʻrovlariga mos savollardan tuzilgan: "Qoʻy yoki molni onlayn qanday sotaman?", "Bu auksionmi?", "Qaysi viloyatlarda ishlaydi?" va hokazo. Ular `FAQPage` JSON-LD ga tushadi.
+- Landing JSON-LD: `Organization` (`alternateName`: Zotdor, Зотдор, Zotdor mol bozori) va ikkita `WebSite`: landing hamda hayvon turlari `keywords` sifatida berilgan `web.zotdor.uz`.
 
 ### Open Graph (Telegram, Facebook, WhatsApp'da havola ko‘rinishi)
 
 - **Landing:** rasm `landing/src/app/opengraph-image.tsx` da koddan chiziladi (1200×630) va `https://zotdor.uz/opengraph-image` manzilida turadi. Sayt sahifalari uchun ham standart rasm sifatida shu ishlatiladi.
-- **Auksion havolasi:** Telegram va Facebook botlari JavaScript'ni bajarmaydi. Shuning uchun `frontend/vercel.json` faqat shu botlarni (User-Agent bo‘yicha) `/a/:id` dan `https://api.zotdor.uz/api/seo/a/:id` ga yo‘naltiradi. U yerda backend auksion sarlavhasi, narxi, joyi va **birinchi rasmi** bilan tayyor HTML qaytaradi (`backend/seo/views.py`). Odamlar va Google oddiy saytni ko‘radi.
+- **Savdo havolasi:** Telegram va Facebook botlari JavaScript'ni bajarmaydi. Shuning uchun `frontend/vercel.json` faqat shu botlarni (User-Agent bo‘yicha) `/a/:id` dan `https://api.zotdor.uz/api/seo/a/:id` ga yo‘naltiradi. U yerda backend savdo sarlavhasi, hayvon turi, narxi, joyi va **birinchi rasmi** bilan tayyor HTML qaytaradi (`backend/seo/views.py`). Odamlar va Google oddiy saytni ko‘radi.
 - Yangi bot qo‘shish kerak bo‘lsa (masalan, boshqa messenjer), uning User-Agent nomini `vercel.json` dagi ro‘yxatga qo‘shing.
 
 ### Sitemap
@@ -51,7 +62,7 @@ Qoidalar `backend/seo/views.py` da: `FINISHED_KEEP_DAYS = 30`, `OPEN_STATUSES`, 
 ### Tuzilgan ma'lumot (JSON-LD)
 
 - Landing: `FAQPage` (savol-javoblar), `Organization` va `WebSite`.
-- Auksion sahifasi: `Product` + `Offer` (narx `UZS`, holat `InStock` yoki `SoldOut`, rasmlar).
+- Savdo sahifasi: `Product` + `Offer` (narx `UZS`, holat `InStock` yoki `SoldOut`, rasmlar).
 
 ### robots.txt
 
@@ -110,7 +121,7 @@ curl -s -A "TelegramBot (like TwitterBot)" https://web.zotdor.uz/a/<auksion-id> 
 
 ### 3.5. Tuzilgan ma'lumotni tekshirish
 
-- https://search.google.com/test/rich-results — `https://zotdor.uz` (FAQ) va bitta auksion havolasi (Product).
+- https://search.google.com/test/rich-results — bitta savdo havolasi (Product). Google 2026-yil 7-maydan FAQ rich results'ni barcha saytlar uchun to‘xtatgan: landing'dagi `FAQPage` zarar qilmagani uchun qoladi, lekin Google'da alohida ko‘rinish bermaydi.
 - https://validator.schema.org — xuddi shu havolalar.
 
 ## 4. Ishga tushgandan keyin

@@ -175,7 +175,7 @@ class AuctionListView(APIView):
         if sort == "nearest":
             if _point(request) is None:
                 raise DomainError(
-                    "location_required", "Yaqin auksionlarni koʻrish uchun profilda tumanni tanlang."
+                    "location_required", "Yaqin savdolarni koʻrish uchun profilda tumanni tanlang."
                 )
             qs = qs.order_by(F("distance_km").asc(nulls_last=True), "ends_at")
         elif sort == "most_active":
@@ -220,7 +220,7 @@ def _detail(request: Request, auction_id: uuid.UUID) -> dict[str, Any]:
     )
     auction = qs.filter(id=auction_id).first()
     if auction is None:
-        raise DomainError("not_found", "Auksion topilmadi.", status.HTTP_404_NOT_FOUND)
+        raise DomainError("not_found", "Savdo topilmadi.", status.HTTP_404_NOT_FOUND)
     return AuctionDetailSerializer(auction, context={"request": request}).data
 
 
@@ -412,7 +412,7 @@ class BidsView(APIView):
         user = _user(request)
         auction = Auction.objects.filter(services.visible_to(user), id=auction_id).first()
         if auction is None:
-            raise DomainError("not_found", "Auksion topilmadi.", status.HTTP_404_NOT_FOUND)
+            raise DomainError("not_found", "Savdo topilmadi.", status.HTTP_404_NOT_FOUND)
         rows = [
             {
                 "rank": r.rank,
@@ -448,7 +448,7 @@ class DecisionView(APIView):
     def get(self, request: Request, auction_id: uuid.UUID) -> Response:
         auction = Auction.objects.filter(id=auction_id, seller=me(request)).first()
         if auction is None:
-            raise DomainError("not_found", "Auksion topilmadi.", status.HTTP_404_NOT_FOUND)
+            raise DomainError("not_found", "Savdo topilmadi.", status.HTTP_404_NOT_FOUND)
         allowed, early_from = services.can_accept_now(auction)
         rows, recommended = services.decision_rows(auction)
         sort = request.query_params.get("sort", "amount")

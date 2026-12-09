@@ -399,7 +399,7 @@ def send_reminders() -> dict[str, int]:
                 notify(
                     User.objects.get(id=user_id),
                     "ending_soon",
-                    "Auksion tugashiga 10 daqiqa qoldi",
+                    "Savdo tugashiga 10 daqiqa qoldi",
                     a.title,
                     f"/a/{a.id}",
                     in_app=False,
@@ -419,7 +419,7 @@ def send_reminders() -> dict[str, int]:
                     a.seller,
                     "decision_reminder",
                     f"Xaridorni tanlashga {hours} soatdan kam vaqt qoldi",
-                    "Muddat tugasa, auksion sotilmagan boʻlib yopiladi.",
+                    "Muddat tugasa, savdo sotilmagan boʻlib yopiladi.",
                     f"/a/{a.id}/decision",
                 )
                 counts["decision"] += 1
@@ -470,7 +470,7 @@ def send_reminders() -> dict[str, int]:
                 w.user,
                 "bonus_expiring",
                 "Bonusingiz 7 kundan keyin yonadi",
-                f"{amount} soʻm bonusni auksion komissiyasiga ishlatishingiz mumkin.",
+                f"{amount} soʻm bonusni savdo komissiyasiga ishlatishingiz mumkin.",
                 "/wallet",
             )
             counts["bonus"] += 1

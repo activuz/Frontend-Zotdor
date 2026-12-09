@@ -15,8 +15,8 @@ function dismissedThisSession(): boolean {
 }
 
 const NOTE =
-  'Nuqta yaqin auksionlarni saralash va masofani hisoblash uchun profilingizga saqlanadi. Uni hech kim koʻrmaydi.';
-const GUEST_NOTE = 'Nuqta faqat shu brauzerda, yaqin auksionlarni saralash uchun ishlatiladi.';
+  'Nuqta yaqin savdolarni saralash va masofani hisoblash uchun profilingizga saqlanadi. Uni hech kim koʻrmaydi.';
+const GUEST_NOTE = 'Nuqta faqat shu brauzerda, yaqin savdolarni saralash uchun ishlatiladi.';
 
 /**
  * Where the user is: detect it with the browser or pick it on the map (FR-07 "yaqin").
@@ -82,7 +82,7 @@ export const LocationPrompt: React.FC<{ compact?: boolean; dismissible?: boolean
           <div>
             <p className="text-[17px] font-semibold text-ink">Joylashuvingizni kiriting</p>
             <p className="text-[15px] text-ink">
-              Yaqin atrofdagi auksionlar va ulargacha masofa koʻrsatiladi.
+              Yaqin atrofdagi savdolar va ulargacha masofa koʻrsatiladi.
               {me ? ' Nuqta profilingizga saqlanadi.' : ''} Aniq manzilingiz hech kimga koʻrsatilmaydi.
             </p>
           </div>

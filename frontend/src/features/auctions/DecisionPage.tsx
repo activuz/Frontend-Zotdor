@@ -36,7 +36,7 @@ export const DecisionPage: React.FC = () => {
   return (
     <div className="max-w-2xl mx-auto space-y-5">
       <Link to={`/a/${id}`} className="inline-flex items-center gap-1 min-h-touch text-[15px] font-semibold text-brand">
-        <ArrowLeft className="w-4 h-4" aria-hidden="true" /> Auksionga qaytish
+        <ArrowLeft className="w-4 h-4" aria-hidden="true" /> Savdoga qaytish
       </Link>
       <h1 className="font-display text-[28px] text-ink">Xaridorni tanlang</h1>
       <p className="text-[15px] text-ink-muted">{a.title}</p>
@@ -46,9 +46,9 @@ export const DecisionPage: React.FC = () => {
         </p>
       )}
       {early && !d.can_accept_now && (
-        <Alert tone="warning">“Hozir sotish” hali ochilmagan. Auksion boshlanganidan keyin biroz kuting.</Alert>
+        <Alert tone="warning">“Hozir sotish” hali ochilmagan. Savdo boshlanganidan keyin biroz kuting.</Alert>
       )}
-      {closed && <Alert tone="info">Bu auksion yakunlangan.</Alert>}
+      {closed && <Alert tone="info">Bu savdo yakunlangan.</Alert>}
 
       {d.bids.length === 0 ? (
         <EmptyState title="Takliflar yoʻq" />
@@ -108,7 +108,7 @@ export const DecisionPage: React.FC = () => {
               {formatSom(commissionFor(chosen.amount, d.commission_rate_bp))} balansingizdan yechiladi. Shundan keyin
               ikkalangizga ham kontaktlar ochiladi.
             </p>
-            {early && <Alert tone="warning">Auksion hozir yakunlanadi, boshqa takliflar qabul qilinmaydi.</Alert>}
+            {early && <Alert tone="warning">Savdo hozir yakunlanadi, boshqa takliflar qabul qilinmaydi.</Alert>}
             {accept.isError && <Alert>{accept.error.message}</Alert>}
             <div className="flex gap-2">
               <Button className="flex-1" onClick={() => setChosen(null)}>
@@ -131,7 +131,7 @@ export const DecisionPage: React.FC = () => {
 
       <Modal open={rejecting} title="Hech kimga sotmaysizmi?" onClose={() => setRejecting(false)}>
         <p className="text-[15px] text-ink">
-          Auksion “Sotilmagan” boʻlib yopiladi va band qilingan summa balansingizga qaytadi.
+          Savdo “Sotilmagan” boʻlib yopiladi va band qilingan summa balansingizga qaytadi.
         </p>
         {rejectAll.isError && <div className="mt-3"><Alert>{rejectAll.error.message}</Alert></div>}
         <div className="mt-4 flex gap-2">

@@ -28,7 +28,7 @@ export const PublicProfilePage: React.FC = () => {
       ? {
           title: `${p.display_name} — sotuvchi`,
           description: [
-            `${p.display_name} Zotdor.uz chorva auksionida`,
+            `${p.display_name} Zotdor.uz onlayn mol bozorida`,
             p.rating_count ? `oʻrtacha baho ${formatRating(p.rating_avg)} (${p.rating_count} ta)` : '',
             p.deals_count ? `${p.deals_count} ta bitim` : '',
           ]
@@ -69,11 +69,11 @@ export const PublicProfilePage: React.FC = () => {
 
       <section aria-labelledby="pp-auctions">
         <h2 id="pp-auctions" className="font-display text-[20px] text-ink mb-3">
-          Ochiq auksionlari
+          Ochiq savdolari
         </h2>
         {auctions.isPending && <CardGridSkeleton count={4} />}
         {auctions.isError && <PageError message={auctions.error.message} onRetry={() => void auctions.refetch()} />}
-        {auctions.isSuccess && items.length === 0 && <CardGridEmpty count={4} title="Hozir ochiq auksion yoʻq" />}
+        {auctions.isSuccess && items.length === 0 && <CardGridEmpty count={4} title="Hozir ochiq savdo yoʻq" />}
         {items.length > 0 && <AuctionGrid items={items} />}
       </section>
 

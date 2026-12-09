@@ -155,7 +155,7 @@ export const Header: React.FC = () => {
           }}
         >
           <label htmlFor="header-q" className="sr-only">
-            Auksion qidirish
+            Mol qidirish
           </label>
           <input
             id="header-q"

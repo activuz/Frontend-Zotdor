@@ -144,7 +144,7 @@ class AuctionPanelDetailView(ModView):
             .first()
         )
         if a is None:
-            raise DomainError("not_found", "Auksion topilmadi.", status.HTTP_404_NOT_FOUND)
+            raise DomainError("not_found", "Savdo topilmadi.", status.HTTP_404_NOT_FOUND)
         data = dict(AuctionDetailSerializer(a, context={"request": request}).data)
         last_run = a.checks.order_by("-created_at").values_list("run_id", flat=True).first()
         data["checks"] = list(

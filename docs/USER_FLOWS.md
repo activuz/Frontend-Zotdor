@@ -49,17 +49,17 @@ Foydalanuvchi nuqtasi ikki yo‘l bilan kiritiladi: "Joylashuvimni aniqlash" (br
 3. **Media.** Kamera oynasi ochiladi. Ekranda "Rasmlar 2/4, video 0/1" hisoblagichi va har bir kadr uchun qisqa ko‘rsatma turadi ("Molni yonidan, to‘liq ko‘rinadigan qilib oling"). Kamera ruxsati berilmagan bo‘lsa, brauzer bo‘yicha ruxsat berish yo‘riqnomasi chiqadi. Kamera bilan birga mikrofon ham so‘raladi, video ovoz bilan yoziladi; mikrofonga ruxsat berilmasa, kamera baribir ochiladi va "Mikrofonga ruxsat berilmagan, video ovozsiz yoziladi." ogohlantirishi chiqadi. Kompyuterda: "Iltimos, telefoningizdan davom eting" xabari va shu qoralamaga olib boradigan havola (nusxa olish tugmasi bilan) ko‘rsatiladi. QR-kod hali yo‘q: uning uchun yangi kutubxona kerak, qaror mahsulot egasida. Kompyuter kamerasidan foydalanish ikkinchi darajali tugma sifatida qoldirilgan. Olingan fayllar to‘rda turadi: faylni bosib turib (yoki tutqichdan ushlab) surib tartib o‘zgartiriladi, tutqich klaviaturada strelkalar bilan ham ishlaydi. Birinchi rasmda "Muqova" belgisi turadi. Faylga bosilsa, to‘liq ekranli ko‘ruvchi ochiladi (BR-12a).
 4. **Ko‘rib chiqish.** Kartochka qanday ko‘rinishi va komissiya rezervi ko‘rsatiladi: "E'lon qilish uchun balansdan 50 000 so‘m vaqtincha band qilinadi". Mavjud balans ham shu yerda turadi. Balans yetmasa, "To‘ldirish" tugmasi chiqadi.
 5. **Yuborish.** "Tekshirilmoqda…" holati, odatda bir necha soniya davom etadi. Natija uch xil bo‘lishi mumkin:
-   - O‘tdi → "Auksion bugun 15:00 da boshlanadi" va auksion sahifasiga havola.
+   - O‘tdi → "Savdo bugun 15:00 da boshlanadi" va auksion sahifasiga havola.
    - Moderatsiyada → "Moderator tekshiradi, odatda 1 soat ichida" (vaqtni mahsulot egasi tasdiqlaydi).
    - Rad etildi → tekshiruvlar ro‘yxati va har biri uchun tuzatish tugmasi ("Tavsifdagi telefon raqamini olib tashlang", "Yana 1 ta rasm oling").
 
 Qoralama avtomatik saqlanadi. Foydalanuvchi chiqib ketsa, keyin davom ettira oladi.
 
 **Foydalanuvchi hech narsani kutmaydi (2026-11-29, D-14).**
-- **Boshlash:** "Yangi auksion boshlash" usta darhol ochiladi. Qoralama `id` si telefonda tanlanadi va serverda fonda yaratiladi.
+- **Boshlash:** "Yangi savdo boshlash" usta darhol ochiladi. Qoralama `id` si telefonda tanlanadi va serverda fonda yaratiladi.
 - **Bosqichlar:** "Saqlash va davom etish" qiymatlarni telefonda saqlaydi va darhol keyingi bosqichga o‘tadi. Server fonda oladi, ekranda hech qanday "Saqlanmoqda…" yozuvi yo‘q. Server rad etsa, qiymatlar telefonda qoladi va "Maʼlumotlar saqlanmadi: … Tuzatish" chiqadi.
 - **Kamera:** tarmoqni kutmasdan darhol ochiladi. Kamera seansini fayl yuboriladigan paytda yuklovchi o‘zi ochadi (BR-14 tekshiruvi serverda o‘zgarmagan). Olingan rasm yoki video telefonda saqlanadi va fonda yuboriladi. Yuborilayotgan fayl boshqalari bilan bir xil katakda, o‘z rasmi ustida yumshoq miltillash bilan turadi. Serverga yetgach ham lokal rasm server eskizi tayyor bo‘lguncha ko‘rinib turadi, shu sababli ekran sakramaydi. Tartibni yuklanishni kutmay o‘zgartirish mumkin: hali telefonda turgan fayl ham surildi. Tartib telefonda saqlanadi, fayllar yetib kelgach serverga yuboriladi va "Eʼlon qilish" so‘rovi bilan ham birga ketadi, shuning uchun e'lon aynan tanlangan tartib va muqova bilan chiqadi. Yuborib bo‘lmagan faylda server xabari va "Qayta yuborish" / "O‘chirish" tugmalari bo‘ladi.
-- **Eʼlon qilish:** tugma bosilishi bilan "Eʼlon qayta ishlanmoqda. Yuborilishi bilan sizga xabar beramiz" sahifasi chiqadi ("Auksionlarim", "Bosh sahifa", "Bekor qilish va tahrirlash"). Qolganini server bajaradi: fayllar yetib kelishini va video qayta ishlanishini kutadi, tekshiruvlarni o‘tkazadi va natijani bildirishnoma bilan yuboradi (`POST /auctions/{id}/submit-request`). Rad etilsa, usta ochilganda nima tuzatilishi kerakligi va har biri uchun "Tuzatish" tugmasi ko‘rinadi.
+- **Eʼlon qilish:** tugma bosilishi bilan "Eʼlon qayta ishlanmoqda. Yuborilishi bilan sizga xabar beramiz" sahifasi chiqadi ("Savdolarim", "Bosh sahifa", "Bekor qilish va tahrirlash"). Qolganini server bajaradi: fayllar yetib kelishini va video qayta ishlanishini kutadi, tekshiruvlarni o‘tkazadi va natijani bildirishnoma bilan yuboradi (`POST /auctions/{id}/submit-request`). Rad etilsa, usta ochilganda nima tuzatilishi kerakligi va har biri uchun "Tuzatish" tugmasi ko‘rinadi.
 - **Ilova yoki sahifa yopilsa:** Android ilovada fayllar va "Eʼlon qilish" so‘rovi ilova yopilsa ham yuboriladi (WorkManager), sahifada "ilovani yopishingiz mumkin" deyiladi. Brauzerda fayllar telefonda turgan paytda "Fayllar yuborilmoqda: N ta qoldi. Iltimos, sahifani yopmang" yozuvi turadi va saytdan chiqishda brauzer so‘raydi. Imkon bo‘lsa (Chrome, Edge, Samsung Internet — Background Sync), service worker fayllarni sahifa yopilgandan keyin ham yuboradi. Brauzer butunlay yopilsa yoki bu imkon bo‘lmasa, fayllar IndexedDB'da qoladi va sayt keyingi safar istalgan sahifada ochilganda yuborish davom etadi.
 - **Bosh sahifa:** joylashuv kartasi faqat foydalanuvchi aniqlangandan keyin chiqadi, shuning uchun har ochilishda ko‘rinib yo‘qolmaydi. Bo‘lim bo‘sh bo‘lsa, skelet o‘rnida xuddi shu hajmda katta ikonka va "… topilmadi" yozuvi turadi.
 - **Yuklanish holati:** ro‘yxatlar, lenta va auksion sahifasi kelayotgan kontent shaklidagi skelet bilan ko‘rsatiladi, "Yuklanmoqda…" yozuvi bilan emas.
@@ -72,22 +72,22 @@ Qoralama avtomatik saqlanadi. Foydalanuvchi chiqib ketsa, keyin davom ettira ola
 3. Tasdiqlash oynasi chiqadi: "23 500 000 so‘m taklif qilasiz. Oldingi taklifingiz (22 000 000) bekor bo‘ladi."
 4. Taklif yuborilgach, ro‘yxatda foydalanuvchining qatori "Siz" deb belgilanadi va uning o‘rni ko‘rsatiladi ("Siz 2-o‘rindasiz").
 
-Chetki holatlar: summa chegaradan tashqarida bo‘lsa, minimal va maksimal summa aniq ko‘rsatiladi. Auksion shu soniyada tugagan bo‘lsa, "Auksion tugadi, taklif qabul qilinmadi" deyiladi. Rate limit'da "Bir necha soniyadan keyin qayta urinib ko‘ring" deyiladi. Agar foydalanuvchi o‘z auksionini ochgan bo‘lsa, taklif paneli o‘rniga statistika ko‘rsatiladi.
+Chetki holatlar: summa chegaradan tashqarida bo‘lsa, minimal va maksimal summa aniq ko‘rsatiladi. Auksion shu soniyada tugagan bo‘lsa, "Savdo tugadi, taklif qabul qilinmadi" deyiladi. Rate limit'da "Bir necha soniyadan keyin qayta urinib ko‘ring" deyiladi. Agar foydalanuvchi o‘z auksionini ochgan bo‘lsa, taklif paneli o‘rniga statistika ko‘rsatiladi.
 
 Kim qanday xabar oladi: sotuvchiga birinchi taklif kelganda xabar beriladi, keyin ko‘pi bilan har 30 daqiqada bitta yig‘ma xabar. Xaridor 1-o‘rindan tushib qolsa, unga bir marta xabar beriladi.
 
 ## F4. Auksion yakuni va g‘olibni tanlash
 
-1. `ends_at` vaqtida auksion `ended` holatiga o‘tadi. Sotuvchiga Telegram xabari keladi: "Auksion tugadi. 7 ta taklif. 48 soat ichida xaridorni tanlang."
+1. `ends_at` vaqtida auksion `ended` holatiga o‘tadi. Sotuvchiga Telegram xabari keladi: "Savdo tugadi. 7 ta taklif. 48 soat ichida xaridorni tanlang."
 2. Tanlash ekrani `/a/:id/decision`:
    - "Tavsiya" bloki: eng yuqori 3 ta va eng yaqin 3 ta taklif, ular "Eng yuqori" va "Eng yaqin" teglari bilan belgilangan.
    - Undan pastda barcha takliflar ro‘yxati, saralash: summa yoki masofa.
    - Har bir qatorda summa, masofa, reyting va bitimlar soni ko‘rinadi.
 3. Taklifni tanlagach, tasdiqlash oynasi chiqadi: "Xaridor #4 ga 23 500 000 so‘mga sotasiz. Komissiya 47 000 so‘m balansingizdan yechiladi. Shundan keyin ikkalangizga ham kontaktlar ochiladi."
 4. Bitim sahifasi ochiladi va xaridorga Telegram xabari boradi: "Taklifingiz qabul qilindi. Sotuvchi: …, telefon …".
-5. Boshqa xaridorlarga "Auksion yakunlandi, taklifingiz tanlanmadi" xabari boradi.
+5. Boshqa xaridorlarga "Savdo yakunlandi, taklifingiz tanlanmadi" xabari boradi.
 
-**Muddatidan oldin sotish (BR-35).** Auksion boshlanganidan 10 daqiqa o‘tgach, sotuvchi o‘z auksioni sahifasida "Hozir sotish" tugmasini ko‘radi. Bu tugma xuddi shu tanlash ekranini ochadi. Tasdiqlash oynasida qo‘shimcha ogohlantirish chiqadi: "Auksion hozir yakunlanadi, boshqa takliflar qabul qilinmaydi." Boshqa xaridorlarga "Auksion muddatidan oldin yakunlandi" xabari yuboriladi.
+**Muddatidan oldin sotish (BR-35).** Auksion boshlanganidan 10 daqiqa o‘tgach, sotuvchi o‘z auksioni sahifasida "Hozir sotish" tugmasini ko‘radi. Bu tugma xuddi shu tanlash ekranini ochadi. Tasdiqlash oynasida qo‘shimcha ogohlantirish chiqadi: "Savdo hozir yakunlanadi, boshqa takliflar qabul qilinmaydi." Boshqa xaridorlarga "Savdo muddatidan oldin yakunlandi" xabari yuboriladi.
 
 Muqobil yo‘llar: "Hech birini tanlamayman" tugmasi auksionni `unsold` holatiga o‘tkazadi va rezervni qaytaradi. 48 soat o‘tsa, natija xuddi shunday bo‘ladi, muddat tugashidan 24 soat va 2 soat oldin eslatma yuboriladi. Taklif bo‘lmagan auksion darhol `unsold` bo‘ladi va "Qayta e'lon qilish" tugmasi chiqadi.
 
@@ -102,7 +102,7 @@ Muqobil yo‘llar: "Hech birini tanlamayman" tugmasi auksionni `unsold` holatiga
 - **Ekran:** mavjud summa katta qilib ko‘rsatiladi, ostida "Asosiy · Bonus (… gacha amal qiladi) · Band qilingan" yozuvi va operatsiyalar tarixi turadi. Har bir operatsiya tushunarli nomga ega, masalan "Komissiya — Qoramol · Buqa, 23 500 000 so‘mlik bitim".
 - **To‘ldirish:** summa kiritiladi yoki tayyor variant tanlanadi (50 000, 100 000, 200 000). Click sahifasiga o‘tiladi, keyin hamyonga qaytiladi. Sahifa to‘lov holatini kuzatib turadi.
 - **Pulni qaytarish arizasi:** summa, Click to‘lov raqami va sabab kiritiladi. Ariza holati ro‘yxatda ko‘rinadi.
-- **Manfiy balans:** ekranning yuqorisida "Qarzni yoping: 12 000 so‘m. Shundan keyin yangi auksion ocha olasiz" degan ogohlantirish turadi.
+- **Manfiy balans:** ekranning yuqorisida "Qarzni yoping: 12 000 so‘m. Shundan keyin yangi savdo ocha olasiz" degan ogohlantirish turadi.
 
 ## F7. Moderator (panel)
 

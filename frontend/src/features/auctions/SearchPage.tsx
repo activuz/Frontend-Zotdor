@@ -117,12 +117,12 @@ export const SearchPage: React.FC = () => {
       {feed.isPending && <CardGridSkeleton count={4} />}
       {feed.isError && <PageError message={feed.error.message} onRetry={() => void feed.refetch()} />}
       {feed.isSuccess && items.length === 0 && (
-        <CardGridEmpty count={4} title="Auksionlar topilmadi" text="Filtrlarni oʻzgartirib koʻring." />
+        <CardGridEmpty count={4} title="Savdolar topilmadi" text="Filtrlarni oʻzgartirib koʻring." />
       )}
       {feed.isSuccess && items.length > 0 && (
         <>
           <p className="text-[15px] text-ink-muted" aria-live="polite">
-            {count} ta auksion
+            {count} ta savdo
           </p>
           <AuctionGrid items={items} />
         </>

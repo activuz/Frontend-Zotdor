@@ -10,7 +10,7 @@ ENTRY_TITLES: dict[str, str] = {
     EntryType.BONUS_EXPIRE: "Bonus muddati tugadi",
     EntryType.BONUS_CASHBACK: "Bitimdan bonus (keshbek)",
     EntryType.BONUS_CASHBACK_REVERSAL: "Keshbek qaytarib olindi",
-    EntryType.HOLD: "Auksion uchun band qilindi",
+    EntryType.HOLD: "Savdo uchun band qilindi",
     EntryType.HOLD_RELEASE: "Band qilingan summa boʻshatildi",
     EntryType.COMMISSION: "Komissiya",
     EntryType.COMMISSION_REFUND: "Komissiya qaytarildi",

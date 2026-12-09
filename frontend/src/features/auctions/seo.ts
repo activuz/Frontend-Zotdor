@@ -13,11 +13,13 @@ export function auctionSeo(a: AuctionDetail): SeoInput {
   const place = [a.district?.name, a.region?.name].filter(Boolean).join(', ');
   const price = a.asking_price ? formatSom(a.asking_price) : '';
   const text = (a.description ?? '').replace(/\s+/g, ' ').trim();
-  const head = [place, price && `Sotuvchi narxi ${price}`, STATUS_LABEL[status]].filter(Boolean).join('. ');
+  // "Qoʻy savdosi" first: people search for the animal, then the place (docs/SEO.md).
+  const kind = a.animal_type?.name ? `${a.animal_type.name} savdosi` : '';
+  const head = [kind, place, price && `Sotuvchi narxi ${price}`, STATUS_LABEL[status]].filter(Boolean).join('. ');
   const full = text ? `${head}. ${text}` : head;
   const description = full.length > 200 ? `${full.slice(0, 197).trimEnd()}…` : full;
   const photos = a.media.filter((m) => m.kind === 'photo' && m.status === 'ready' && m.url).map((m) => mediaUrl(m.url));
-  const title = a.title || 'Chorva auksioni';
+  const title = a.title || kind || 'Mol savdosi';
   const url = `${window.location.origin}/a/${a.id}`;
 
   return {

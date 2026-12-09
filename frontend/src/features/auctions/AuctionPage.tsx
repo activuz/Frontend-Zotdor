@@ -35,7 +35,7 @@ export const AuctionPage: React.FC = () => {
   useSeo(
     auction.isSuccess
       ? auctionSeo(auction.data)
-      : { title: auction.isError ? 'Auksion topilmadi' : 'Auksion', noindex: auction.isError },
+      : { title: auction.isError ? 'Savdo topilmadi' : 'Savdo', noindex: auction.isError },
   );
 
   if (auction.isPending) return <AuctionSkeleton />;
@@ -189,7 +189,7 @@ const Info: React.FC<{ auction: AuctionDetail }> = ({ auction: a }) => {
       </div>
       <div className="flex items-start justify-between gap-2">
         <h1 className="font-display text-[28px] leading-tight text-ink">{a.title || 'Nomsiz eʼlon'}</h1>
-        <ShareButton title={a.title || 'Zotdor auksioni'} />
+        <ShareButton title={a.title || 'Zotdor savdosi'} />
       </div>
 
       <dl className="grid grid-cols-2 gap-x-4 gap-y-2 rounded-2xl border border-line bg-surface p-4 text-[15px]">
@@ -383,9 +383,9 @@ const BidPanel: React.FC<{ auction: AuctionDetail }> = ({ auction: a }) => {
       )}
 
       {me && a.status === 'scheduled' && (
-        <p className="text-[15px] text-ink-muted">Takliflar auksion boshlanganda qabul qilinadi.</p>
+        <p className="text-[15px] text-ink-muted">Takliflar savdo boshlanganda qabul qilinadi.</p>
       )}
-      {!isOpen(a.status) && !a.deal_id && <p className="text-[15px] text-ink-muted">Auksion tugadi, taklif qabul qilinmaydi.</p>}
+      {!isOpen(a.status) && !a.deal_id && <p className="text-[15px] text-ink-muted">Savdo tugadi, taklif qabul qilinmaydi.</p>}
 
       {me && (
         <Button
@@ -427,7 +427,7 @@ const BidPanel: React.FC<{ auction: AuctionDetail }> = ({ auction: a }) => {
 };
 
 function bidError(error: Error): string {
-  if (error instanceof ApiError && error.code === 'auction_not_live') return 'Auksion tugadi, taklif qabul qilinmadi.';
+  if (error instanceof ApiError && error.code === 'auction_not_live') return 'Savdo tugadi, taklif qabul qilinmadi.';
   return error.message;
 }
 
@@ -497,13 +497,13 @@ const OwnerPanel: React.FC<{ auction: AuctionDetail }> = ({ auction: a }) => {
       )}
       {owner?.can_cancel && (
         <Button variant="danger" className="w-full" onClick={() => setConfirm(true)}>
-          Auksionni bekor qilish
+          Savdoni bekor qilish
         </Button>
       )}
       {cancel.isError && <Alert>{cancel.error.message}</Alert>}
 
-      <Modal open={confirm} title="Auksionni bekor qilasizmi?" onClose={() => setConfirm(false)}>
-        <p className="text-[15px] text-ink">Auksion yopiladi va band qilingan summa balansingizga qaytadi.</p>
+      <Modal open={confirm} title="Savdoni bekor qilasizmi?" onClose={() => setConfirm(false)}>
+        <p className="text-[15px] text-ink">Savdo yopiladi va band qilingan summa balansingizga qaytadi.</p>
         <div className="mt-4 flex gap-2">
           <Button className="flex-1" onClick={() => setConfirm(false)}>
             Ortga

@@ -27,7 +27,7 @@ import { ReportProblemButton } from '../feedback/ReportProblem';
 import { PushToggle } from '../notifications/PushToggle';
 
 const MENU = [
-  { to: '/me/auctions', label: 'Auksionlarim', icon: Tag },
+  { to: '/me/auctions', label: 'Savdolarim', icon: Tag },
   { to: '/me/bids', label: 'Takliflarim', icon: Gavel },
   { to: '/me/deals', label: 'Bitimlarim', icon: Handshake },
   { to: '/me/saved', label: 'Saqlanganlar', icon: Bookmark },
@@ -221,7 +221,7 @@ const MyLocation: React.FC = () => {
         Joylashuvim
       </h2>
       <p className="px-5 text-[13px] text-ink-muted">
-        Yaqin auksionlarni saralash va masofa uchun. Bu nuqtani hech kim koʻrmaydi.
+        Yaqin savdolarni saralash va masofa uchun. Bu nuqtani hech kim koʻrmaydi.
       </p>
       {/* key: a new point rebuilds the static preview. */}
       <MapView

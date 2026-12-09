@@ -165,7 +165,7 @@ def expire_bonuses() -> int:
 # --- holds and commission -----------------------------------------------------------------
 
 INSUFFICIENT = "Balansingizda yetarli mablagʻ yoʻq. Balansni toʻldiring."
-DEBT = "Balansingizda qarz bor. Uni yopmaguningizcha yangi auksion ochib boʻlmaydi."
+DEBT = "Balansingizda qarz bor. Uni yopmaguningizcha yangi savdo ochib boʻlmaydi."
 
 
 @transaction.atomic

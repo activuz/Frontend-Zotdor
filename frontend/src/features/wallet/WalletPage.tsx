@@ -40,7 +40,7 @@ export const WalletPage: React.FC = () => {
       {w.has_debt && (
         <p role="alert" className="flex gap-2 rounded-xl bg-danger-soft p-3 text-[15px] text-danger">
           <AlertTriangle className="w-5 h-5 shrink-0" aria-hidden="true" />
-          Qarzni yoping: {formatSom(-w.main_balance)}. Shundan keyin yangi auksion ocha olasiz.
+          Qarzni yoping: {formatSom(-w.main_balance)}. Shundan keyin yangi savdo ocha olasiz.
         </p>
       )}
       <section className="bg-surface rounded-2xl border border-line p-5" aria-labelledby="available-label">
@@ -66,7 +66,7 @@ export const WalletPage: React.FC = () => {
             <dd className="tabular-nums text-ink">{formatSom(w.bonus_balance)}</dd>
           </div>
           <div className="flex justify-between py-2">
-            <dt className="text-ink-muted">Auksionlar uchun band qilingan</dt>
+            <dt className="text-ink-muted">Savdolar uchun band qilingan</dt>
             <dd className="tabular-nums text-ink">{formatSom(w.held_amount)}</dd>
           </div>
         </dl>

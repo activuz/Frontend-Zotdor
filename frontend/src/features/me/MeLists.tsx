@@ -60,7 +60,7 @@ export const MyAuctionsPage: React.FC = () => {
 
   return (
     <div className="max-w-2xl mx-auto">
-      <Title>Auksionlarim</Title>
+      <Title>Savdolarim</Title>
       <div role="tablist" aria-label="Holat" className="-mx-3 px-3 mb-4 flex gap-2 overflow-x-auto no-scrollbar">
         {GROUPS.map((g) => {
           const n = list.data?.filter((a) => a.status && g.statuses.includes(a.status)).length ?? 0;
@@ -82,7 +82,7 @@ export const MyAuctionsPage: React.FC = () => {
       {list.isPending && <ListSkeleton />}
       {list.isError && <PageError message={list.error.message} onRetry={() => void list.refetch()} />}
       {list.isSuccess && items.length === 0 && (
-        <EmptyState title="Bu boʻlimda auksion yoʻq" action={{ to: '/sell', label: 'Auksion ochish' }} />
+        <EmptyState title="Bu boʻlimda savdo yoʻq" action={{ to: '/sell', label: 'Mol sotish' }} />
       )}
       {list.isSuccess && items.length > 0 && (
         <ul className="space-y-2">
@@ -105,7 +105,7 @@ export const MyBidsPage: React.FC = () => {
       {list.isPending && <ListSkeleton />}
       {list.isError && <PageError message={list.error.message} onRetry={() => void list.refetch()} />}
       {list.isSuccess && list.data.length === 0 && (
-        <EmptyState title="Siz hali taklif bermagansiz" action={{ to: '/', label: 'Auksionlarni koʻrish' }} />
+        <EmptyState title="Siz hali taklif bermagansiz" action={{ to: '/', label: 'Savdolarni koʻrish' }} />
       )}
       {list.isSuccess && list.data.length > 0 && (
         <ul className="space-y-2">
@@ -172,7 +172,7 @@ export const SavedPage: React.FC = () => {
       {list.isPending && <ListSkeleton />}
       {list.isError && <PageError message={list.error.message} onRetry={() => void list.refetch()} />}
       {list.isSuccess && list.data.length === 0 && (
-        <EmptyState title="Saqlangan auksion yoʻq" text="Auksion sahifasida “Saqlash” tugmasini bosing." />
+        <EmptyState title="Saqlangan savdo yoʻq" text="Savdo sahifasida “Saqlash” tugmasini bosing." />
       )}
       {list.isSuccess && list.data.length > 0 && <AuctionGrid items={list.data} />}
     </div>

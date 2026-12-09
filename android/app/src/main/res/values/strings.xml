@@ -13,8 +13,8 @@
 
     <string name="channel_bids">Takliflar</string>
     <string name="channel_bids_desc">Taklifingizdan oʻzib ketishsa yoki taklifingiz qabul qilinsa</string>
-    <string name="channel_auctions">Auksionlar</string>
-    <string name="channel_auctions_desc">Auksion boshlansa, tugasa yoki xaridorni tanlash vaqti kelsa</string>
+    <string name="channel_auctions">Savdolar</string>
+    <string name="channel_auctions_desc">Savdo boshlansa, tugasa yoki xaridorni tanlash vaqti kelsa</string>
     <string name="channel_deals">Bitimlar</string>
     <string name="channel_deals_desc">Bitim tuzilsa, baholash va arizalar natijasi</string>
     <string name="channel_wallet">Hamyon</string>
@@ -22,5 +22,5 @@
     <string name="channel_general">Umumiy</string>
     <string name="channel_general_desc">Boshqa xabarlar</string>
     <string name="channel_uploads">Fayllarni yuborish</string>
-    <string name="channel_uploads_desc">Auksion rasmlari va videolari fonda yuborilayotgani</string>
+    <string name="channel_uploads_desc">Eʼlon rasmlari va videolari fonda yuborilayotgani</string>
 </resources>

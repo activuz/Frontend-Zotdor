@@ -119,13 +119,13 @@ def transition(auction: Auction, new: str, *, actor: User | None = None, reason:
 def _lock(auction_id: uuid.UUID) -> Auction:
     found = Auction.objects.select_for_update().filter(id=auction_id).first()
     if found is None:
-        raise DomainError("not_found", "Auksion topilmadi.", http.HTTP_404_NOT_FOUND)
+        raise DomainError("not_found", "Savdo topilmadi.", http.HTTP_404_NOT_FOUND)
     return found
 
 
 def _own(auction: Auction, user: User) -> None:
     if auction.seller_id != user.id:
-        raise DomainError("permission_denied", "Bu auksion sizniki emas.", http.HTTP_403_FORBIDDEN)
+        raise DomainError("permission_denied", "Bu savdo sizniki emas.", http.HTTP_403_FORBIDDEN)
 
 
 def _require_active_user(user: User) -> None:
@@ -215,7 +215,7 @@ def update_draft(auction_id: uuid.UUID, user: User, data: dict[str, Any]) -> Auc
     _own(auction, user)
     if auction.status not in EDITABLE_STATUSES:
         raise DomainError(
-            "not_editable", "Eʼlon qilingan auksionni tahrirlab boʻlmaydi.", http.HTTP_409_CONFLICT
+            "not_editable", "Eʼlon qilingan savdoni tahrirlab boʻlmaydi.", http.HTTP_409_CONFLICT
         )
     _apply_fields(auction, data)
     auction.save()
@@ -239,7 +239,7 @@ def open_capture_session(auction_id: uuid.UUID, user: User, user_agent: str = ""
     auction = _lock(auction_id)
     _own(auction, user)
     if auction.status not in EDITABLE_STATUSES:
-        raise DomainError("not_editable", "Bu auksionga media qoʻshib boʻlmaydi.", http.HTTP_409_CONFLICT)
+        raise DomainError("not_editable", "Bu savdoga media qoʻshib boʻlmaydi.", http.HTTP_409_CONFLICT)
     return CaptureSession.objects.create(
         user=user,
         auction=auction,
@@ -253,7 +253,7 @@ def _check_media_allowed(
 ) -> CaptureSession:
     _own(auction, user)
     if auction.status not in EDITABLE_STATUSES:
-        raise DomainError("not_editable", "Bu auksionga media qoʻshib boʻlmaydi.", http.HTTP_409_CONFLICT)
+        raise DomainError("not_editable", "Bu savdoga media qoʻshib boʻlmaydi.", http.HTTP_409_CONFLICT)
     session = CaptureSession.objects.filter(id=session_id, auction=auction, user=user).first()
     if session is None or session.expires_at <= timezone.now():
         raise DomainError("capture_session_expired", "Kamera seansi tugadi. Kamerani qaytadan oching.")
@@ -319,7 +319,7 @@ def delete_media(auction_id: uuid.UUID, media_id: uuid.UUID, user: User) -> None
     auction = _lock(auction_id)
     _own(auction, user)
     if auction.status not in EDITABLE_STATUSES:
-        raise DomainError("not_editable", "Eʼlon qilingan auksion mediasini oʻzgartirib boʻlmaydi.", 409)
+        raise DomainError("not_editable", "Eʼlon qilingan savdo mediasini oʻzgartirib boʻlmaydi.", 409)
     item = auction.media.filter(id=media_id).first()
     if item is None:
         raise DomainError("not_found", "Fayl topilmadi.", http.HTTP_404_NOT_FOUND)
@@ -335,7 +335,7 @@ def reorder_media(auction_id: uuid.UUID, user: User, ids: list[uuid.UUID]) -> No
     auction = _lock(auction_id)
     _own(auction, user)
     if auction.status not in EDITABLE_STATUSES:
-        raise DomainError("not_editable", "Eʼlon qilingan auksion mediasini oʻzgartirib boʻlmaydi.", 409)
+        raise DomainError("not_editable", "Eʼlon qilingan savdo mediasini oʻzgartirib boʻlmaydi.", 409)
     items = {m.id: m for m in auction.media.all()}
     if len(ids) != len(set(ids)) or set(ids) != set(items):
         raise DomainError("invalid_order", "Fayllar roʻyxati eskirgan. Sahifani yangilab, qayta urining.")
@@ -431,7 +431,7 @@ def submit(auction_id: uuid.UUID, user: User) -> SubmitResult:
     a = _lock(auction_id)
     _own(a, user)
     if a.status not in EDITABLE_STATUSES:
-        raise DomainError("not_editable", "Bu auksion allaqachon yuborilgan.", http.HTTP_409_CONFLICT)
+        raise DomainError("not_editable", "Bu savdo allaqachon yuborilgan.", http.HTTP_409_CONFLICT)
     s = PlatformSettings.load()
     _validate_ready(a, s)
 
@@ -461,11 +461,11 @@ def submit(auction_id: uuid.UUID, user: User) -> SubmitResult:
 
     if any(r.result == checks.WARN for r in results):
         transition(a, Status.PENDING_REVIEW, actor=user, reason="automatic checks: warnings")
-        notify(user, "auction_pending", "Auksioningiz moderatorga yuborildi", a.title, f"/a/{a.id}")
+        notify(user, "auction_pending", "Savdongiz moderatorga yuborildi", a.title, f"/a/{a.id}")
         return SubmitResult(a, "pending_review", results)
 
     _go_public(a, user)
-    notify(user, "auction_published", "Auksioningiz eʼlon qilindi", a.title, f"/a/{a.id}")
+    notify(user, "auction_published", "Savdongiz eʼlon qilindi", a.title, f"/a/{a.id}")
     return SubmitResult(a, "published", results)
 
 
@@ -532,7 +532,7 @@ def request_submit(
     a = _lock(auction_id)
     _own(a, user)
     if a.status not in EDITABLE_STATUSES:
-        raise DomainError("not_editable", "Bu auksion allaqachon yuborilgan.", http.HTTP_409_CONFLICT)
+        raise DomainError("not_editable", "Bu savdo allaqachon yuborilgan.", http.HTTP_409_CONFLICT)
     a.submit_requested_at = timezone.now()
     a.submit_expected_photos = max(0, min(photos, 50))
     a.submit_expected_videos = max(0, min(videos, 10))
@@ -619,15 +619,15 @@ def cancel(auction_id: uuid.UUID, user: User, reason: str = "") -> Auction:
     _own(a, user)
     if a.status == Status.LIVE and a.bids.filter(status=Bid.BidStatus.ACTIVE).exists():
         raise DomainError(
-            "has_bids", "Taklif tushgan jonli auksionni bekor qilib boʻlmaydi.", http.HTTP_409_CONFLICT
+            "has_bids", "Taklif tushgan jonli savdoni bekor qilib boʻlmaydi.", http.HTTP_409_CONFLICT
         )
     if a.status not in (Status.PENDING_REVIEW, Status.SCHEDULED, Status.LIVE):
-        raise DomainError("invalid_transition", "Bu auksionni bekor qilib boʻlmaydi.", http.HTTP_409_CONFLICT)
+        raise DomainError("invalid_transition", "Bu savdoni bekor qilib boʻlmaydi.", http.HTTP_409_CONFLICT)
     a.cancel_reason = reason[:500]
     a.closed_at = timezone.now()
     transition(a, Status.CANCELLED, actor=user, reason=reason)
     wallet.release_hold(HOLD_REF, a.id)
-    _notify_watchers(a, "Auksion bekor qilindi", exclude={user.id})
+    _notify_watchers(a, "Savdo bekor qilindi", exclude={user.id})
     return a
 
 
@@ -638,10 +638,10 @@ def cancel(auction_id: uuid.UUID, user: User, reason: str = "") -> Auction:
 def approve(auction_id: uuid.UUID, moderator: User, note: str = "") -> Auction:
     a = _lock(auction_id)
     if a.status != Status.PENDING_REVIEW:
-        raise DomainError("invalid_transition", "Auksion moderatsiyada emas.", http.HTTP_409_CONFLICT)
+        raise DomainError("invalid_transition", "Savdo moderatsiyada emas.", http.HTTP_409_CONFLICT)
     a.moderation_note = note
     _go_public(a, moderator)
-    notify(a.seller, "auction_published", "Auksioningiz tasdiqlandi va eʼlon qilindi", a.title, f"/a/{a.id}")
+    notify(a.seller, "auction_published", "Savdongiz tasdiqlandi va eʼlon qilindi", a.title, f"/a/{a.id}")
     return a
 
 
@@ -651,11 +651,11 @@ def reject(auction_id: uuid.UUID, moderator: User, reason: str) -> Auction:
         raise DomainError("reason_required", "Rad etish sababini yozing.")
     a = _lock(auction_id)
     if a.status != Status.PENDING_REVIEW:
-        raise DomainError("invalid_transition", "Auksion moderatsiyada emas.", http.HTTP_409_CONFLICT)
+        raise DomainError("invalid_transition", "Savdo moderatsiyada emas.", http.HTTP_409_CONFLICT)
     a.rejection_reason = reason
     transition(a, Status.REJECTED, actor=moderator, reason=reason)
     wallet.release_hold(HOLD_REF, a.id)
-    notify(a.seller, "auction_rejected", "Auksion rad etildi", reason, f"/sell/{a.id}")
+    notify(a.seller, "auction_rejected", "Savdo rad etildi", reason, f"/sell/{a.id}")
     return a
 
 
@@ -672,7 +672,7 @@ def block(auction_id: uuid.UUID, moderator: User, reason: str) -> Auction:
     a.bids.filter(status=Bid.BidStatus.ACTIVE).update(status=Bid.BidStatus.VOID)
     if had_hold:
         wallet.release_hold(HOLD_REF, a.id)
-    notify(a.seller, "auction_blocked", "Auksioningiz bloklandi", reason, f"/a/{a.id}")
+    notify(a.seller, "auction_blocked", "Savdongiz bloklandi", reason, f"/a/{a.id}")
     return a
 
 
@@ -691,11 +691,11 @@ def place_bid(auction_id: uuid.UUID, user: User, amount: int) -> Bid:
         .first()
     )
     if a is None:
-        raise DomainError("auction_not_live", "Auksion hozir taklif qabul qilmaydi.", http.HTTP_409_CONFLICT)
+        raise DomainError("auction_not_live", "Savdo hozir taklif qabul qilmaydi.", http.HTTP_409_CONFLICT)
     if a.status == Status.SCHEDULED:
         transition(a, Status.LIVE)
     if a.seller_id == user.id:
-        raise DomainError("own_auction", "Oʻz auksioningizga taklif bera olmaysiz.", http.HTTP_403_FORBIDDEN)
+        raise DomainError("own_auction", "Oʻz savdongizga taklif bera olmaysiz.", http.HTTP_403_FORBIDDEN)
     if amount < (a.min_bid or 0):
         raise DomainError(
             "bid_too_low", f"Taklif kamida {a.min_bid:,} soʻm boʻlishi kerak.".replace(",", " ")
@@ -726,7 +726,7 @@ def place_bid(auction_id: uuid.UUID, user: User, amount: int) -> Bid:
     a.save(update_fields=["active_bids_count", "bidders_count", "top_bid_amount", "updated_at"])
 
     if a.active_bids_count == 1:
-        notify(a.seller, "first_bid", "Auksioningizga birinchi taklif tushdi", a.title, f"/a/{a.id}")
+        notify(a.seller, "first_bid", "Savdongizga birinchi taklif tushdi", a.title, f"/a/{a.id}")
     new_top = active.order_by("-amount", "created_at").first()
     if (
         previous_top is not None
@@ -821,7 +821,7 @@ def accept_bid(auction_id: uuid.UUID, user: User, bid_id: uuid.UUID) -> Deal:
         if a.status == Status.LIVE and early_from and timezone.now() < early_from:
             raise DomainError(
                 "early_accept_too_soon",
-                "Auksion boshlanganidan keyin kamida 10 daqiqa oʻtishi kerak.",
+                "Savdo boshlanganidan keyin kamida 10 daqiqa oʻtishi kerak.",
                 http.HTTP_409_CONFLICT,
             )
         raise DomainError(
@@ -857,9 +857,7 @@ def accept_bid(auction_id: uuid.UUID, user: User, bid_id: uuid.UUID) -> Deal:
     for other in (
         Bid.objects.filter(auction=a, status=Bid.BidStatus.ACTIVE).exclude(id=bid.id).select_related("bidder")
     ):
-        text = (
-            "Auksion muddatidan oldin yakunlandi" if early else "Auksion yakunlandi, taklifingiz tanlanmadi"
-        )
+        text = "Savdo muddatidan oldin yakunlandi" if early else "Savdo yakunlandi, taklifingiz tanlanmadi"
         notify(other.bidder, "bid_not_selected", text, a.title, f"/a/{a.id}")
     if cashback:
         notify(
@@ -867,7 +865,7 @@ def accept_bid(auction_id: uuid.UUID, user: User, bid_id: uuid.UUID) -> Deal:
             "bonus_cashback",
             f"Bonus hamyonga {cashback:,} soʻm tushdi".replace(",", " "),
             "Bitimdagi komissiyaning bir qismi bonus sifatida qaytdi. "
-            "Uni keyingi auksionlar komissiyasiga ishlatishingiz mumkin.",
+            "Uni keyingi savdolar komissiyasiga ishlatishingiz mumkin.",
             "/wallet",
         )
     return deal
@@ -889,7 +887,7 @@ def _close_unsold(a: Auction, *, actor: User | None, reason: str) -> None:
     wallet.release_hold(HOLD_REF, a.id)
     for b in Bid.objects.filter(auction=a, status=Bid.BidStatus.ACTIVE).select_related("bidder"):
         notify(
-            b.bidder, "bid_not_selected", "Auksion yakunlandi, taklifingiz tanlanmadi", a.title, f"/a/{a.id}"
+            b.bidder, "bid_not_selected", "Savdo yakunlandi, taklifingiz tanlanmadi", a.title, f"/a/{a.id}"
         )
 
 
@@ -933,8 +931,8 @@ def tick() -> dict[str, int]:
             )
             if a:
                 transition(a, Status.LIVE)
-                notify(a.seller, "auction_started", "Auksioningiz boshlandi", a.title, f"/a/{a.id}")
-                _notify_watchers(a, "Siz kuzatayotgan auksion boshlandi")
+                notify(a.seller, "auction_started", "Savdongiz boshlandi", a.title, f"/a/{a.id}")
+                _notify_watchers(a, "Siz kuzatayotgan savdo boshlandi")
                 counts["started"] += 1
     for aid in Auction.objects.filter(status=Status.LIVE, ends_at__lte=now).values_list("id", flat=True):
         with transaction.atomic():
@@ -946,14 +944,14 @@ def tick() -> dict[str, int]:
                 notify(
                     a.seller,
                     "auction_ended",
-                    "Auksion tugadi — xaridorni tanlang",
+                    "Savdo tugadi — xaridorni tanlang",
                     f"{a.active_bids_count} ta taklif. "
                     f"Tanlash uchun {PlatformSettings.load().decision_window_h} soat bor.",
                     f"/a/{a.id}/decision",
                 )
             else:
                 _close_unsold(a, actor=None, reason="no bids")
-                notify(a.seller, "auction_unsold", "Auksion taklifsiz tugadi", a.title, f"/a/{a.id}")
+                notify(a.seller, "auction_unsold", "Savdo taklifsiz tugadi", a.title, f"/a/{a.id}")
             counts["ended"] += 1
     for aid in Auction.objects.filter(status=Status.ENDED, decision_deadline__lt=now).values_list(
         "id", flat=True
@@ -969,7 +967,7 @@ def tick() -> dict[str, int]:
                 notify(
                     a.seller,
                     "auction_unsold",
-                    "Tanlash muddati tugadi, auksion sotilmadi",
+                    "Tanlash muddati tugadi, mol sotilmadi",
                     a.title,
                     f"/a/{a.id}",
                 )
@@ -983,7 +981,7 @@ def tick() -> dict[str, int]:
 def watch(auction_id: uuid.UUID, user: User) -> None:
     a = Auction.objects.filter(id=auction_id).first()
     if a is None:
-        raise DomainError("not_found", "Auksion topilmadi.", http.HTTP_404_NOT_FOUND)
+        raise DomainError("not_found", "Savdo topilmadi.", http.HTTP_404_NOT_FOUND)
     with contextlib.suppress(IntegrityError):
         Watch.objects.get_or_create(user=user, auction=a)
 

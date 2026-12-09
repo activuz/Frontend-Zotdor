@@ -67,7 +67,7 @@ const ProfileForm: React.FC<{ next: string; initial: FormValues }> = ({ next, in
     <div className="max-w-sm mx-auto px-4 py-8">
       <h1 className="font-display text-[28px] leading-tight text-ink">Profilingiz</h1>
       <p className="mt-2 text-[15px] text-ink-muted">
-        Ism xaridor va sotuvchiga koʻrinadi. Tuman yaqin auksionlarni topish uchun kerak — aniq manzilingiz hech
+        Ism xaridor va sotuvchiga koʻrinadi. Tuman yaqin savdolarni topish uchun kerak — aniq manzilingiz hech
         kimga koʻrsatilmaydi.
       </p>
 
