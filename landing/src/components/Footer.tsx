@@ -65,6 +65,14 @@ export const Footer: React.FC<{ contacts: Contacts }> = ({ contacts }) => {
                   </a>
                 </li>
               ))}
+              <li>
+                <a
+                  href="/yuklab-olish"
+                  className="inline-flex min-h-touch items-center text-[13px] font-medium text-ink-muted hover:text-ink"
+                >
+                  {t.footer.downloads}
+                </a>
+              </li>
             </ul>
           </nav>
         </div>

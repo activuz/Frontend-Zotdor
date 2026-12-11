@@ -55,7 +55,7 @@ Odamlar "zotdor qoʻy", "mol bozori", "qoʻy savdosi", "buqa narxi" deb qidiradi
 | Fayl | Nima bor | Qanday yangilanadi |
 |---|---|---|
 | `https://web.zotdor.uz/sitemap.xml` | `/`, `/search`, `/login`, `/terms`, `/privacy`, `/offer`, shu sitemap'dagi auksionlar sotuvchilarining profillari (`/u/:id`), barcha ochiq (`scheduled`, `live`) auksionlar va oxirgi 30 kunda tugaganlar | **Avtomatik.** Vercel bu manzilni `api.zotdor.uz/api/seo/sitemap.xml` ga yo‘naltiradi; backend uni har so‘rovda bazadan tuzadi (10 daqiqa kesh). Auksion e'lon qilinishi bilan sitemap'ga tushadi, 30 kundan keyin o‘zi chiqib ketadi. |
-| `https://zotdor.uz/sitemap.xml` | landing sahifasi | `landing/src/app/sitemap.ts` |
+| `https://zotdor.uz/sitemap.xml` | landing sahifasi (`/yuklab-olish` ataylab kiritilmagan va `noindex`: unga faqat footer'dagi havola olib boradi) | `landing/src/app/sitemap.ts` |
 
 Qoidalar `backend/seo/views.py` da: `FINISHED_KEEP_DAYS = 30`, `OPEN_STATUSES`, `FINISHED_STATUSES`, `STATIC_PAGES`. Qoralama, moderatsiyadagi, rad etilgan, bloklangan va bekor qilingan auksionlar sitemap'ga hech qachon tushmaydi.
 
