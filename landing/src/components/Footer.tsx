@@ -9,7 +9,7 @@ import { Container } from "./ui";
 
 /** Contacts come from the panel settings (/config); an empty one is simply not listed. */
 export const Footer: React.FC<{ contacts: Contacts }> = ({ contacts }) => {
-  const { t, toggle } = useLanguage();
+  const { t } = useLanguage();
   const links = [
     { href: SITE_URL, label: `${t.footer.site}: ${SITE_URL.replace(/^https?:\/\//, "")}` },
     contacts.channel && { href: contacts.channel, label: t.footer.channel, external: true },
@@ -24,37 +24,25 @@ export const Footer: React.FC<{ contacts: Contacts }> = ({ contacts }) => {
           <p className="font-display text-[24px]">
             Zotdor<span className="text-brand">.uz</span>
           </p>
-          <p className="mt-1 text-[15px] text-ink-muted">{t.footer.tagline}</p>
+          <p className="mt-1 max-w-sm text-[15px] text-ink-muted">{t.footer.tagline}</p>
+          <p className="mt-3 text-[13px] text-ink-muted">{fill(t.footer.rights, { year: new Date().getFullYear() })}</p>
         </div>
-        <ul className="flex flex-col gap-1 sm:flex-row sm:flex-wrap sm:gap-x-6">
-          {links.map((link) => (
-            <li key={link.href}>
-              <a
-                href={link.href}
-                className="inline-flex min-h-touch items-center text-[15px] font-medium text-ink hover:text-brand"
-                {...(link.external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
-              >
-                {link.label}
-              </a>
-            </li>
-          ))}
-          <li>
-            <button
-              type="button"
-              onClick={toggle}
-              aria-label={t.nav.switchLabel}
-              className="inline-flex min-h-touch items-center text-[15px] font-medium text-brand hover:text-ink"
-            >
-              {t.nav.switchTo}
-            </button>
-          </li>
-        </ul>
-      </Container>
-      <Container>
-        <div className="mt-8 flex flex-col gap-3 border-t border-line pt-6 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-[13px] text-ink-muted">{fill(t.footer.rights, { year: new Date().getFullYear() })}</p>
+        <div className="flex flex-col gap-2 md:items-end">
+          <ul className="flex flex-wrap gap-x-6 md:justify-end">
+            {links.map((link) => (
+              <li key={link.href}>
+                <a
+                  href={link.href}
+                  className="inline-flex min-h-touch items-center text-[15px] font-medium text-ink hover:text-brand"
+                  {...(link.external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+                >
+                  {link.label}
+                </a>
+              </li>
+            ))}
+          </ul>
           <nav aria-label={t.footer.legal}>
-            <ul className="flex flex-wrap gap-x-5">
+            <ul className="flex flex-wrap gap-x-5 md:justify-end">
               {(["terms", "privacy", "offer"] as const).map((slug) => (
                 <li key={slug}>
                   <a
